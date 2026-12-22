@@ -51,7 +51,7 @@ h1{font-size:30px;letter-spacing:-.02em}
 .nudge{animation:nudge calc(.4s*var(--k)) var(--ease)}
 @keyframes nudge{40%{transform:translateY(-10px)}}
 .bar{display:flex;gap:8px;margin-bottom:8px}
-.extras{display:flex;gap:8px}.presets{flex:1;display:flex;gap:8px;min-width:0}.presets button{flex:0 1 auto;min-width:76px}
+.extras{display:flex;gap:8px}.presets{flex:1;display:flex;gap:8px;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;margin-right:-16px;padding-right:16px}.presets button{flex:none;max-width:210px}
 .presets span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
 .dock .presets button{min-height:44px;padding:0 10px;font-size:15px;border-radius:14px}
 .chips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;padding-bottom:10px}.dock .chips button{min-height:44px;padding:0 2px;font-size:14.5px;border-radius:14px}
@@ -99,38 +99,83 @@ h1{font-size:30px;letter-spacing:-.02em}
 @keyframes press{40%{transform:scale(1.09)}}
 .ans{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:10px;color:var(--mute);font-size:14.5px}
 .ans:empty{display:none}.ans b{color:var(--ink);font-weight:600}
-.hop{animation:hop calc(.7s*var(--k)) var(--spring) both}
+.hop{animation:hop calc(.7s*var(--k)) var(--spring) both;animation-delay:var(--age)}
 @keyframes hop{from{transform:translate(90px,-46px) scale(.6);opacity:0}}
 .swap{animation:swap calc(.4s*var(--k)) var(--ease)}
 @keyframes swap{from{opacity:0;transform:translateY(8px)}}
 
-/* ---------- Board: one card per post ---------- */
+/* ---------- Board: characters saying their posts ----------
+   Four sizes, biggest that fits: .big (a scene), plain, .slim (one line), .slim.tight */
 #board{padding-bottom:4px}
-#board h2{display:flex;justify-content:space-between;align-items:baseline;margin:14px 6px 8px;font-size:18px}#board h2:first-child{margin-top:4px}
-#board h2 small{font:400 14px Figtree,sans-serif;color:var(--mute)}
-.status{display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:center;padding:14px;border-radius:24px}.status+.status{margin-top:8px}
-.status>.face{--s:56px;margin:8px 0 0 4px}
-.what{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:baseline;min-width:0;padding:0;border:0;background:none;text-align:left}
-.what b{font:700 20px/1.2 Gabarito,sans-serif}.what small{color:var(--mute);font-size:14px;font-weight:400}
-.what .say{grid-column:1/-1;margin:0;font-weight:400;line-height:1.35}
-.status .resp{grid-column:1/-1;margin-top:12px}.status .resp button{min-height:46px}.mine{grid-template-columns:auto 1fr auto}.status .resp.two{grid-column:auto;margin:0;gap:6px;grid-template-columns:auto auto}.resp.two button{padding:0 13px;font-size:15px}.mine .what{grid-template-columns:auto 1fr}
+#board h2{margin:16px 0 8px;font-size:18px}
+.status{position:relative;display:grid;grid-template:"host bub" auto "host party" auto "resp resp" auto "ans ans" auto/auto minmax(0,1fr);column-gap:16px;align-items:center;width:100%;padding:0;border:0;background:none;text-align:left}
+.status+.status{margin-top:18px}
+.host{grid-area:host;position:relative;padding-top:10px}.host .face{--s:62px}
+.host::after{content:"";position:absolute;left:-14%;right:-14%;bottom:-9px;height:16px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 45%,transparent),transparent)}
+.prop{position:absolute;z-index:1;right:-10%;bottom:-6%;width:46%;height:auto;overflow:visible;filter:drop-shadow(0 1px 2px #000a)}
+.prop.gaming{animation:mash 6s infinite}.prop .pop{animation:pop 5s infinite}.prop .steam{animation:steam 3s ease-in-out infinite}
+@keyframes mash{0%,86%,100%{rotate:0deg}89%,95%{rotate:-9deg}92%,98%{rotate:8deg}}
+@keyframes pop{0%,82%,100%{transform:none}90%{transform:translateY(-26px)}}
+@keyframes steam{0%,100%{opacity:.25;transform:translateY(3px)}50%{opacity:.8;transform:translateY(-2px)}}
+.bubble{--b:color-mix(in srgb,var(--c) 17%,var(--card));grid-area:bub;position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 9px;width:100%;padding:12px 16px 17px;border:0;border-radius:22px;background:var(--b);text-align:left}
+.bubble::before{content:"";position:absolute;left:-6px;top:calc(50% - 9px);width:18px;height:18px;border-radius:0 0 0 5px;background:inherit;transform:rotate(45deg)}
+.bubble b{font:700 17px/1.25 Gabarito,sans-serif;color:color-mix(in srgb,var(--c) 72%,#fff)}
+.bubble small{color:var(--mute);font-size:14px;font-weight:400;white-space:nowrap}
+.bubble .say{flex:1 0 100%;margin:0;font:700 20px/1.22 Gabarito,sans-serif;color:var(--ink);text-wrap:pretty}
+.mine .bubble{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 60%,transparent)}.mine .bubble::before{box-shadow:inset 2px -2px 0 color-mix(in srgb,var(--c) 60%,transparent);clip-path:polygon(0 0,100% 100%,0 100%)}
+/* Time left, burning down */
+.fuse{position:absolute;left:18px;right:18px;bottom:7px;height:3px;border-radius:3px;background:#ffffff1c;overflow:hidden}
+.fuse::after{content:"";position:absolute;inset:0;border-radius:3px;background:linear-gradient(90deg,var(--c) 70%,#fff);transform:translateX(calc((var(--left) - 1)*100%))}
+.fuse.low::after{background:linear-gradient(90deg,#ff5252 60%,#ffd9a8);animation:low 1.4s ease-in-out infinite alternate}@keyframes low{to{opacity:.5}}
+.soon .bubble{background:none;box-shadow:inset 0 0 0 1.5px var(--line);padding-bottom:12px}.soon .bubble::before{display:none}
+.status .resp{grid-area:resp;margin-top:12px}.status .resp button{min-height:46px}.resp.two{grid-template-columns:1fr 1fr}
 .resp i{font-style:normal}.status .join i,.status .next i{display:none}.status .like i{margin-right:6px}
-.status .ans{grid-column:1/-1;margin-top:9px}
-.party{grid-column:1/-1;display:flex;align-items:center;gap:6px;min-height:52px;margin-top:10px;padding:8px 12px 4px;border-radius:16px;background:var(--field)}.party .face{--s:36px}.party b{margin-left:6px;font:700 18px Gabarito,sans-serif}
-.mine{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ac) 70%,transparent)}
-.hush{padding:26px 6px 10px;font-size:18px;color:var(--mute)}
+.status .ans{grid-area:ans;margin-top:9px}
+.party{grid-area:party;display:flex;align-items:center;gap:5px;margin-top:12px}.party .face{--s:34px}.party b{margin-left:4px;font:700 17px Gabarito,sans-serif;color:var(--join);white-space:nowrap}.party i{font-style:normal}
+/* A scene: bubble on top, everyone who's in standing under it */
+.big .status{grid-template:"bub bub" auto "host party" auto "resp resp" auto "ans ans" auto/auto minmax(0,1fr);column-gap:12px}
+.big .status+.status{margin-top:26px}
+.big .host{margin:24px 0 0 8px}.big .host .face{--s:96px}
+.big .bubble{padding:15px 20px 22px;border-radius:28px}.big .bubble b{font-size:19px}.big .bubble small{font-size:15px}.big .bubble .say{font-size:26px}
+.big .bubble::before{left:46px;top:auto;bottom:-7px;width:22px;height:22px;border-radius:0 0 6px;}
+.big .mine .bubble::before{box-shadow:inset -2px -2px 0 color-mix(in srgb,var(--c) 60%,transparent);clip-path:polygon(100% 0,100% 100%,0 100%)}
+.big .fuse{left:22px;right:22px;bottom:10px;height:4px}
+.big .party{align-self:end;flex-wrap:wrap;margin:0}.big .party .face{--s:52px}
+.big .resp{margin-top:16px}
+.big .mine{grid-template:"bub bub" auto "host party" 1fr "host resp" auto "ans ans" auto/auto minmax(0,1fr)}.big .mine .party{margin-top:20px}.big .mine .resp{margin:14px 0 0 4px}
+/* The rest of the group as one quiet row, so posts keep their size */
+.lean .rest,.slim .rest{display:flex;align-items:center;gap:14px;margin-top:14px}#board.lean .rest h2,#board.slim .rest h2{margin:0;font:400 15px Figtree,sans-serif;color:var(--mute);white-space:nowrap}
+.lean .crew,.slim .crew{flex:1;flex-wrap:nowrap;gap:9px;padding:6px 0 0;overflow:hidden}.lean .crew .face,.slim .crew .face{--s:28px}.lean .crew em,.slim .crew em{display:none}
+.lean .status+.status{margin-top:16px}.lean .status .resp{margin-top:9px}.lean .status .resp button{min-height:44px}.lean .seats{margin-top:12px}
+.draft{cursor:text}.draft .bubble{min-height:62px;align-items:center}.big .draft .say{font-size:23px}
+.lean:not(.big) .mine{grid-template:"host bub bub" auto "host party resp" auto "ans ans ans" auto/auto minmax(0,1fr) auto}.lean:not(.big) .mine .party{margin-top:9px}.lean:not(.big) .mine .resp{grid-template-columns:auto}.lean:not(.big) .mine .resp button{padding:0 20px}.lean:not(.big) .mine [data-edit]:not(.bubble){display:none}
 /* Busy nights: one line each, answers beside it */
-.slim .status{grid-template-columns:auto 1fr auto;gap:0 10px;padding:8px 10px;border-radius:20px}.slim .status+.status{margin-top:6px}.slim .status>.face{--s:40px;margin:5px 0 0 2px}
-.slim .what b{font-size:17px}.slim .what small{font-size:13px}.slim .what{grid-template-columns:auto 1fr}.slim .say{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.slim .resp{grid-column:auto;margin:0;gap:5px;grid-template-columns:repeat(3,42px)}.slim .resp button{min-height:44px;border-radius:13px;font-size:17px}.slim .resp span,.slim .ans{display:none}.slim .status .resp i{display:inline;margin:0}
-.slim .resp.two button{font-size:14px;padding:0 10px}
-.slim .party{min-height:0;padding:7px 10px 3px;margin-top:6px}.slim .party .face{--s:26px}.slim .party b{font-size:15px}
-.tight .crew,.tight .crew+*,.tight h2:has(+.crew){display:none!important}.tight .party{display:none}#board.tight h2{margin:8px 6px 5px}
+.slim .status{grid-template:"host bub resp" auto/auto minmax(0,1fr) auto;column-gap:10px}.slim .status+.status{margin-top:7px}
+.slim .host{padding:5px 0 0 2px}.slim .host .face{--s:38px}.slim .host::after{display:none}
+.slim .bubble{gap:0 7px;padding:5px 12px 9px;border-radius:15px}.slim .soon .bubble{padding-bottom:7px}.slim .bubble::before{left:-4px;top:calc(50% - 6px);width:12px;height:12px}
+.slim .bubble b{font-size:15px}.slim .bubble small{font-size:13px}.slim .bubble .say{font:600 15px/1.3 Figtree,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slim .bubble{flex-wrap:nowrap;display:grid;grid-template-columns:auto minmax(0,1fr)}.slim .bubble .say{grid-column:1/-1}.slim .bubble small{overflow:hidden;text-overflow:ellipsis}
+.slim .fuse{left:12px;right:12px;bottom:4px}
+.slim .resp{margin:0;gap:4px;grid-template-columns:repeat(3,38px)}.slim .resp button{min-height:44px;border-radius:13px;font-size:17px}.slim .resp span,.slim .ans{display:none}.slim .status .resp i{display:inline;margin:0}
+.slim .resp.two{grid-template-columns:auto}.slim .resp.two button{font-size:14px;padding:0 12px}.slim .resp.two [data-edit]{display:none}
+@media(max-width:430px){.slim .resp:not(.two){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:44px}.slim .resp:not(.two) button:not(.join):not([aria-pressed=true]){display:none}}
+.slim .party{position:absolute;left:-5px;top:-3px;z-index:2;margin:0}.slim .party>span,.slim .party b i{display:none}.slim .party b{display:grid;place-items:center;min-width:19px;height:19px;margin:0;border-radius:10px;background:var(--join);color:var(--dark);font-size:13px}
+/* ...or every word, while there's still room */
+.roomy .status+.status{margin-top:12px}.roomy .host .face{--s:50px}.roomy .bubble{padding:9px 14px 14px;border-radius:19px}.roomy .bubble .say{font:700 18px/1.24 Gabarito,sans-serif;white-space:normal}.roomy .soon .bubble{padding-bottom:10px}.roomy .fuse{bottom:6px}
+.tight .rest,.tight .seats{display:none}#board.tight h2{margin:8px 0 5px;font-size:16px}.tight .status+.status{margin-top:5px}
+/* New since you last looked: the character hops up, then says it */
+.fresh .host{animation:up2 calc(.5s*var(--k)) var(--spring) both;animation-delay:var(--age)}
+.fresh .bubble{transform-origin:0 50%;animation:speak calc(.42s*var(--k)) var(--spring) both;animation-delay:calc(var(--age) + 90ms)}.big .fresh .bubble{transform-origin:56px 100%}
+@keyframes up2{from{transform:translateY(26px) scale(.8);opacity:0}}
+@keyframes speak{from{transform:scale(.86);opacity:0}}
+.string .new{animation:flick .8s linear both}@keyframes flick{0%,18%,34%{filter:brightness(.25)}10%,26%{filter:brightness(1.5)}60%,100%{filter:none}}
+.heart{position:fixed;z-index:20;pointer-events:none;color:var(--like);font:normal 22px/1 sans-serif;animation:rise calc(1.3s*var(--k)) var(--ease) both;animation-delay:var(--d)}
+@keyframes rise{from{transform:scale(.5);opacity:0}25%{opacity:1}to{transform:translate(var(--sx),-88px);opacity:0}}
 .fly{animation:land calc(.5s*var(--k)) var(--spring) both;animation-delay:calc(var(--fd)*var(--k))}
 @keyframes land{from{translate:var(--fx) var(--fy);rotate:var(--fr);scale:.6;opacity:0}}
 
-.crew{display:flex;flex-wrap:wrap;gap:12px 16px;padding:8px 6px 0}
-.crew>span{display:grid;justify-items:center;gap:4px;font-size:14px;color:var(--mute)}
+.crew{display:flex;flex-wrap:wrap;gap:12px 16px;padding:8px 0 0}.crew:empty{display:none}
+.crew>span{display:grid;justify-items:center;gap:4px;font-size:14px;color:var(--mute)}.crew em{font-style:normal}
 
 /* ---------- Sheets, toast ---------- */
 dialog{width:min(520px,100%);max-width:none;margin:auto auto 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));border:0;border-radius:28px 28px 0 0;background:var(--card);color:var(--ink);overflow:visible}
@@ -149,7 +194,7 @@ dialog .ghost{width:100%}dialog .who .face{--s:78px;margin:8px 4px 0}
 .opts{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .opts button{display:grid;place-items:center;min-height:54px;padding:6px 0 0;border:2px solid transparent;border-radius:14px;background:var(--field)}
 .opts .face{--s:31px}.opts [aria-pressed=true]{border-color:var(--ac);background:#3a2214}
-#you .post,#join .post{width:100%;margin:16px 0 8px}#join .bar{margin-top:8px}#join .bar input+input{flex:.8}.oops{color:#ffb39a;font-size:14.5px}.oops:not(:empty){margin:4px 4px 0}.invite{margin-top:16px;width:100%}#you details p{color:var(--mute);font-size:14.5px;margin-bottom:8px}#you .ghost{margin-bottom:8px}
+#you .post,#join .post{width:100%;margin:16px 0 8px}#join .bar{margin-top:8px}#join .bar input+input{flex:.8}.oops{color:#ffb39a;font-size:14.5px}.oops:not(:empty){margin:4px 4px 0}.seats{display:flex;align-items:center;width:100%;min-height:64px;margin-top:24px;padding:0 8px;border:0;background:none}.seats i{width:44px;height:44px;margin-right:-10px;border:2px dashed #ffffff4d;border-radius:50%;background:var(--bg)}.seats span{margin-left:26px;font:700 18px Gabarito,sans-serif;color:var(--ac)}#you details p{color:var(--mute);font-size:14.5px;margin-bottom:8px}#you .ghost{margin-bottom:8px}
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
 @media(min-width:620px) and (max-height:600px){
   .app{max-width:860px;padding:0 292px 0 16px}

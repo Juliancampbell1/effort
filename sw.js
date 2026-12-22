@@ -4,7 +4,7 @@
  * Checkpoint 2 note: push notifications will be handled here too
  * (self.addEventListener("push", ...)), which is why this file exists now.
  */
-var CACHE_VERSION = "effort-shell-v7";
+var CACHE_VERSION = "effort-shell-v8";
 var SHELL = [
   "./",
   "./index.html",

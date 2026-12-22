@@ -17,7 +17,7 @@
     ["Maya", "join", 4500], ["Sam", "like", 5900], ["Zoe", "next", 7300],
   ];
   let start = 0, dur = D.usuals().dur;
-  let sheetId = null, justAnswered = null, simTimers = [];
+  let sheetId = null, simTimers = [];
 
   const $ = (id) => document.getElementById(id);
   const board = $("board"), text = $("statusText"), sheet = $("sheet");
@@ -70,7 +70,7 @@
   function composer() {
     if (Date.now() + start * MIN >= D.tonightEnd(Date.now())) start = 0;
     // Only your own last posts, never a wall of suggestions.
-    $("presets").innerHTML = D.usuals().list.slice(0, 2).map((t) =>
+    $("presets").innerHTML = D.usuals().list.filter((t) => t !== (store.load().myStatus || {}).text).slice(0, 2).map((t) =>
       '<button type="button" data-text="' + esc(t) + '" aria-pressed="' + (t === text.value) + '"><span>' + esc(brief(t)) + "</span></button>").join("");
     chips($("startRow"), STARTS, start, (m) => { start = m; });
     chips($("durRow"), DURS, dur, (m) => { dur = m; });
@@ -89,8 +89,14 @@
     $("presets").querySelector('[data-text="' + CSS.escape(b.dataset.text) + '"]').focus({ preventScroll: true });
   });
   text.addEventListener("input", () => {
+    draft();
     $("presets").querySelectorAll("[data-text]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.text === text.value));
   });
+  // On an empty board your character says the words while you type them.
+  function draft() {
+    const d = board.querySelector("[data-draft]");
+    if (d) d.textContent = text.value.trim() || "Nobody's posted yet. Be the first.";
+  }
   function closeWhen() { $("whenBtn").setAttribute("aria-expanded", "false"); $("whenBody").classList.remove("open"); }
   $("whenBtn").addEventListener("click", () => {
     const open = $("whenBtn").getAttribute("aria-expanded") !== "true";
@@ -110,11 +116,11 @@
   }
   function post(input) {
     const w = windowNow();
-    justAnswered = null;
     store.postStatus({ text: input, activity: D.guessActivity(input), startAt: w.startAt, endAt: w.endAt });
     D.remember(input, dur);
     closeWhen(); text.blur();
-    morph(() => { text.value = ""; composer(); render(); }, ".bar", ".status.mine");
+    morph(() => { text.value = ""; composer(); render(); }, board.querySelector(".draft") ? ".draft .bubble" : ".bar", ".mine .bubble");
+    buzz();
     simulate();
   }
   $("composer").addEventListener("submit", (e) => {
@@ -135,7 +141,7 @@
     const left = ANSWERS.filter(([n]) => !s.responsesToMe.some((r) => r.name === n));
     simTimers = left.map(([name, kind, ms]) => setTimeout(() => {
       if (!store.addSimulatedResponse(name, kind)) return;
-      justAnswered = name; render(); justAnswered = null;
+      render(); if (kind === "like") hearts();
     }, ms));
   }
 
@@ -166,18 +172,45 @@
       '</div><p class="ans">' + answersLine(s.responses, kind) + "</p></article>";
   }
   // One post on the board, answerable right there.
-  function status(s, state, now) {
-    const mine = s === state.myStatus, on = isNow(s, now), kind = state.myResponses[s.id];
-    const list = mine ? state.responsesToMe : s.responses, joins = list.filter((r) => r.kind === "join");
-    const words = "<b>" + esc(s.name) + "</b><small>" + when(s, now) + '</small><span class="say">' + esc(s.text) + "</span>";
-    return '<article class="status card pc' + (mine ? " mine" : "") + '" data-of="' + esc(s.id) + '">' + face(s.name, on) +
-      (mine ? '<div class="what">' + words + "</div>" : '<button type="button" class="what" data-open="' + esc(s.id) + '">' + words + "</button>") +
+
+  // What changed since you last looked. New things move for a moment, everything else holds still.
+  let known = new Map(), started = false;
+  function fresh(key, now, next) {
+    const at = known.has(key) ? known.get(key) : started ? now : 0;
+    next.set(key, at);
+    const age = now - at;
+    return age < 800 ? ' style="--age:-' + age + 'ms"' : "";
+  }
+
+  // What they're holding, read from their own words.
+  const PROPS = {
+    gaming: '<path d="M27 34h46q17 0 20 24 3 22-9 24-8 1-17-14H33Q24 83 16 82 4 80 7 58q3-24 20-24Z" fill="#f2f2f4"/><path d="M30 45v16M22 53h16" stroke="#1c1a24" stroke-width="6" stroke-linecap="round"/><circle cx="66" cy="57" r="5" fill="#ff6b12"/><circle cx="76" cy="48" r="5" fill="#2f7cf6"/>',
+    watching: '<g fill="#fff3c9"><circle class="pop" cx="50" cy="22" r="11"/><circle cx="32" cy="34" r="13"/><circle cx="68" cy="34" r="13"/><circle cx="50" cy="32" r="14"/></g><path d="M18 40H82L74 94H26Z" fill="#f2f2f4"/><path d="M29 40H41L43 94H33ZM59 40H71L67 94H57Z" fill="#e23b3b"/>',
+    food: '<path d="M36 34q-7-9 0-17M52 32q-7-9 0-17M68 34q-7-9 0-17" class="steam" fill="none" stroke="#f2f2f4" stroke-width="5" stroke-linecap="round"/><path d="M8 48H92Q90 88 62 92H38Q10 88 8 48Z" fill="#2f7cf6"/><path d="M8 48H92L91 58H9Z" fill="#f2f2f4"/>',
+  };
+  const prop = (s) => PROPS[s.activity] ? '<svg class="prop ' + s.activity + '" viewBox="0 0 100 100" aria-hidden="true">' + PROPS[s.activity] + "</svg>" : "";
+
+  // A character saying their post. Whoever joins comes and stands with them.
+  function status(s, state, now, next) {
+    const mine = s === state.myStatus, on = isNow(s, now), kind = state.myResponses[s.id], id = s.name + "|" + s.text;
+    const list = mine ? state.responsesToMe : s.responses;
+    const joins = list.filter((r) => r.kind === "join").map((r) => r.name).concat(!mine && kind === "join" ? "You" : []);
+    const left = Math.max(0, Math.min(1, (s.endAt - now) / (s.endAt - s.startAt)));
+    const isNew = fresh(id, now, next);
+    const words = "<b>" + esc(s.name) + "</b><small>" + when(s, now) + '</small><span class="say">' + esc(s.text) + "</span>" +
+      (on ? '<i class="fuse' + (s.endAt - now < 15 * MIN ? " low" : "") + '" style="--left:' + left.toFixed(3) + '"></i>' : "");
+    return '<article class="status pc' + (mine ? " mine" : "") + (on ? "" : " soon") + (isNew ? " fresh" : "") + '" data-of="' + esc(s.id) + '" style="--c:' + esc(person(s.name).color) + (isNew ? ";" + isNew.slice(8, -1) : "") + '">' +
+      '<span class="host">' + face(s.name, on) + (on ? prop(s) : "") + "</span>" +
+      (mine ? '<button type="button" class="bubble" data-edit>' + words + "</button>" : '<button type="button" class="bubble" data-open="' + esc(s.id) + '">' + words + "</button>") +
+      (joins.length ? '<div class="party">' + joins.map((n) => {
+        const f = fresh(id + "+" + n, now, next);
+        return "<span" + (f ? ' class="hop"' + f : "") + ">" + face(n, true) + "</span>";
+      }).join("") + "<b><i>Party of </i>" + (joins.length + 1) + "</b></div>" : "") +
       (mine
         ? '<div class="resp two"><button type="button" data-edit>Change</button><button type="button" data-end>End</button></div>'
         : '<div class="resp" role="group" aria-label="Answer ' + esc(s.name) + '">' + KINDS.map(([k, l, i]) =>
           '<button type="button" class="' + k + '" data-answer="' + k + '" data-id="' + esc(s.id) + '" aria-label="' + l + '" aria-pressed="' + (kind === k) + '"><i>' + i + "</i><span>" + l + "</span></button>").join("") + "</div>") +
-      (mine && joins.length ? '<div class="party">' + joins.map((r) => face(r.name, true, r.name === justAnswered ? "hop" : "")).join("") + "<b>Party of " + (joins.length + 1) + "</b></div>" : "") +
-      '<p class="ans">' + answersLine(mine ? list.filter((r) => r.kind !== "join") : list, mine ? "" : kind) + "</p></article>";
+      '<p class="ans">' + answersLine(list.filter((r) => r.kind !== "join"), mine || kind === "join" ? "" : kind) + "</p></article>";
   }
 
   // Wide but short windows put the dock beside the friends instead of under them.
@@ -190,30 +223,31 @@
 
   /* ---------- The board: who's around, and what they said ---------- */
 
-  function posts(friends, state, now) {
+  function posts(friends, state, now, next) {
     const all = (state.myStatus ? [state.myStatus] : []).concat(friends);
-    const on = all.filter((s) => isNow(s, now)), later = all.filter((s) => !isNow(s, now));
-    const part = (title, note, list) => list.length
-      ? "<h2>" + title + (note ? "<small>" + note + "</small>" : "") + "</h2>" + list.map((s) => status(s, state, now)).join("") : "";
-    return part("On now", on.length > 1 ? "all here til " + clock(Math.min(...on.map((s) => s.endAt))) : "", on) + part("Later tonight", "", later);
+    const draw = (list) => list.map((s) => status(s, state, now, next)).join("");
+    const later = all.filter((s) => !isNow(s, now));
+    return draw(all.filter((s) => isNow(s, now))) + (later.length ? "<h2>Later tonight</h2>" + draw(later) : "");
   }
   // The rest of the group, so an empty night still feels like your people.
-  function crew(friends) {
-    const rest = roster().filter((r) => !friends.some((f) => f.name === r.name));
+  function crew(friends, state) {
+    // Standing in someone's party counts as being here.
+    const party = friends.flatMap((f) => f.responses).concat(state.myStatus ? state.responsesToMe : []).filter((r) => r.kind === "join").map((r) => r.name);
+    const rest = roster().filter((r) => !friends.some((f) => f.name === r.name) && !party.includes(r.name));
     if (!rest.length && roster().length) return "";
-    return (rest.length ? "<h2>Also in the group</h2>" : "") + '<div class="crew">' + rest.map((r) => "<span>" + face(r.name, false) + esc(r.name) + "</span>").join("") + "</div>" +
-      (store.live && !roster().length ? '<button type="button" class="post invite" data-invite>Invite friends</button>' : "");
+    return (rest.length ? '<section class="rest"><h2>Also in the group</h2>' : "<section>") + '<div class="crew">' + rest.map((r) => "<span>" + face(r.name, false) + "<em>" + esc(r.name) + "</em></span>").join("") + "</div></section>" +
+      (store.live && !roster().length ? '<button type="button" class="seats" data-invite><i></i><i></i><i></i><span>Invite friends</span></button>' : "");
   }
 
   /* ---------- Render ---------- */
 
-  function lights(friends, state, now) {
+  function lights(friends, state, now, next) {
     const all = friends.concat(state.myStatus ? [state.myStatus] : []);
     const n = Math.max(all.length, 7);
     $("lights").innerHTML = '<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 4Q50 52 100 4"/></svg>' +
       Array.from({ length: n }, (_, i) => {
         const s = all[i], x = (i + 0.5) / n;
-        return '<i class="' + (s && isNow(s, now) ? "lit" : "") + '" style="left:' + x * 100 + "%;top:" + (4 + 96 * x * (1 - x)) + "px;--c:" + (s ? esc(person(s.name).color) : "transparent") + ";--w:" + i * -0.6 + 's"></i>';
+        return '<i class="' + (s && isNow(s, now) ? "lit" : "") + (s && now - next.get(s.name + "|" + s.text) < 800 ? " new" : "") + '" style="left:' + x * 100 + "%;top:" + (4 + 96 * x * (1 - x)) + "px;--c:" + (s ? esc(person(s.name).color) : "transparent") + ";--w:" + i * -0.6 + 's"></i>';
       }).join("");
   }
 
@@ -225,15 +259,17 @@
     const key = focus && ["answer", "open"].find((k) => focus[k] !== undefined);
     const selector = key && "[data-" + key + '="' + CSS.escape(focus[key]) + '"]' + (key === "answer" ? '[data-id="' + CSS.escape(focus.id) + '"]' : "");
     $("meBtn").innerHTML = face("You", true);
-    lights(friends, state, now);
     $("postBtn").textContent = state.myStatus ? "Swap" : "Post";
 
-    $("boardTitle").textContent = on ? on + " around now" : friends.length ? friends.length + " on later" : "Quiet so far";
-    const any = friends.length || state.myStatus;
-    board.innerHTML = (any ? posts(friends, state, now) : '<p class="hush">Nobody has posted yet. Be the first.</p>') + crew(friends);
-    // Fit everyone on one screen: full posts, then one-line posts, then a touch smaller.
+    const ends = friends.concat(state.myStatus || []).filter((f) => isNow(f, now)).map((f) => f.endAt);
+    $("boardTitle").textContent = on ? on + " around now" + (on > 1 ? ", all here til " + clock(Math.min(...ends)) : "") : friends.length ? friends.length + " on later" : "Quiet so far";
+    const any = friends.length || state.myStatus, next = new Map();
+    board.innerHTML = (any ? posts(friends, state, now, next) : '<button type="button" class="status draft pc" data-write style="--c:' + esc(person("You").color) + '"><span class="host">' + face("You", true) + '</span><span class="bubble"><span class="say" data-draft></span></span></button>') + crew(friends, state);
+    known = next; started = true;
+    draft(); lights(friends, state, now, next);
+    // Fit everyone on one screen: big scenes, full posts, one-line posts, then a touch smaller.
     board.style.zoom = "";
-    for (const size of ["", "slim", "slim tight"]) { board.className = size; if (board.offsetHeight <= space()) break; }
+    for (const size of ["big", "big lean", "", "lean", "slim roomy", "slim", "slim tight"]) { board.className = size; if (board.offsetHeight <= space()) break; }
     const over = board.offsetHeight / space();
     if (over > 1) board.style.zoom = Math.max(0.74, 1 / over);
     if (enter && !RM.matches) board.querySelectorAll(".pc").forEach((c, i) => {
@@ -256,6 +292,19 @@
 
   /* ---------- Taps ---------- */
 
+  const buzz = () => { if (navigator.vibrate) navigator.vibrate(12); };
+  // Someone liked your post: hearts rise off your bubble.
+  function hearts() {
+    const m = board.querySelector(".mine .bubble");
+    if (!m || RM.matches || sheet.open) return;
+    const b = m.getBoundingClientRect();
+    for (let i = 0; i < 6; i++) {
+      const d = document.createElement("i");
+      d.className = "heart"; d.textContent = "♥";
+      d.style.cssText = "left:" + (b.right - 24 - Math.random() * 90) + "px;top:" + (b.top + 10) + "px;--sx:" + (Math.random() * 50 - 25) + "px;--d:" + i * 60 + "ms";
+      document.body.appendChild(d); setTimeout(() => d.remove(), 1800);
+    }
+  }
   function burst(e, color) {
     if (RM.matches) return;
     const b = e.target.closest("button").getBoundingClientRect();
@@ -275,6 +324,7 @@
     if (d.answer) {
       const same = store.load().myResponses[d.id] === d.answer;
       store.respond(d.id, same ? null : d.answer);
+      if (!same) buzz();
       if (!same && d.answer !== "next") burst(e, d.answer === "join" ? "var(--join)" : "var(--like)");
       render();
       const again = document.querySelector((sheet.open ? "#sheet " : "#board ") + '[data-id="' + CSS.escape(d.id) + '"][data-answer="' + d.answer + '"]');
@@ -282,11 +332,12 @@
     } else if (d.open) { sheetId = d.open; render(); sheet.showModal(); }
     else if (d.close !== undefined) b.closest("dialog").close();
     else if (d.edit !== undefined) { text.value = store.load().myStatus.text; composer(); text.focus(); text.select(); }
+    else if (d.write !== undefined) text.focus();
     else if (d.invite !== undefined) invite();
     else if (d.end !== undefined) {
       simTimers.forEach(clearTimeout);
       store.clearMyStatus();
-      morph(() => render(), ".status.mine", ".bar");
+      morph(() => { composer(); render(); }, ".mine .bubble", ".bar");
       toast("Ended. Nothing lingers.");
     } else if (d.me !== undefined) { drawPicker(); $("you").showModal(); }
     else if (d.part) {
@@ -374,7 +425,7 @@
       if (!store.joined()) return askToJoin();
       $("myCode").textContent = showCode(store.code());
       const old = before ? before.responsesToMe : [], fresh = store.load().responsesToMe.find((r) => !old.some((o) => o.name === r.name));
-      justAnswered = fresh ? fresh.name : null; render(); justAnswered = null;
+      render(); if (fresh && fresh.kind === "like") hearts();
     };
   }
   document.querySelectorAll(store.live ? "[data-demo]" : "[data-live]").forEach((el) => el.remove());
