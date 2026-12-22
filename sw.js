@@ -1,10 +1,9 @@
 /*
  * Effort service worker — offline shell only.
  * Bump CACHE_VERSION whenever shell files change so installed phones update.
- * Checkpoint 2 note: push notifications will be handled here too
- * (self.addEventListener("push", ...)), which is why this file exists now.
+ * Also shows notifications sent by db/push/index.ts and opens the board from them.
  */
-var CACHE_VERSION = "effort-shell-v8";
+var CACHE_VERSION = "effort-shell-v9";
 var SHELL = [
   "./",
   "./index.html",
@@ -59,4 +58,22 @@ self.addEventListener("fetch", function (event) {
       });
     })
   );
+});
+
+self.addEventListener("push", function (event) {
+  var m = {};
+  try { m = event.data.json(); } catch (e) { /* show the plain one */ }
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(m.title || "Effort", {
+      body: m.body || "Something new on the board.", tag: m.tag || "effort", renotify: !m.silent, silent: !!m.silent,
+      icon: "./icons/icon-192.png",
+    }),
+    self.clients.matchAll({ type: "window" }).then(function (list) { list.forEach(function (c) { c.postMessage("new"); }); }),
+  ]));
+});
+self.addEventListener("notificationclick", function (event) {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then(function (list) {
+    return list.length ? list[0].focus() : self.clients.openWindow("./");
+  }));
 });

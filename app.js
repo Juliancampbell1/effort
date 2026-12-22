@@ -13,7 +13,7 @@
   const KINDS = [["join", "Join", "✓"], ["like", "Like", "♥"], ["next", "Next time", "↷"]];
   // Simulated answers to your post: a few join, everyone answers.
   const ANSWERS = [
-    ["Theo", "join", 900], ["Nina", "like", 2000], ["Alex", "next", 3200],
+    ["Theo", "join", 900], ["Nina", "like", 2000], ["Alex", "next", 3200, "I'm off at 9 tomorrow"],
     ["Maya", "join", 4500], ["Sam", "like", 5900], ["Zoe", "next", 7300],
   ];
   let start = 0, dur = D.usuals().dur;
@@ -139,8 +139,8 @@
     const s = store.load();
     if (!s.myStatus) return;
     const left = ANSWERS.filter(([n]) => !s.responsesToMe.some((r) => r.name === n));
-    simTimers = left.map(([name, kind, ms]) => setTimeout(() => {
-      if (!store.addSimulatedResponse(name, kind)) return;
+    simTimers = left.map(([name, kind, ms, note]) => setTimeout(() => {
+      if (!store.addSimulatedResponse(name, kind, note)) return;
       render(); if (kind === "like") hearts();
     }, ms));
   }
@@ -162,14 +162,15 @@
   const live = (state, now) => state.friends.filter((f) => f.endAt > now).sort((a, b) => a.startAt - b.startAt);
 
   function card(s, state, now) {
-    const kind = state.myResponses[s.id], ov = overlapText(s, state, now);
+    const mine = s === state.myStatus, kind = state.myResponses[s.id], ov = mine ? "" : overlapText(s, state, now), list = mine ? state.responsesToMe : s.responses;
     return '<article class="card"><div class="who">' + face(s.name, isNow(s, now)) +
       "<div><h3>" + esc(s.name) + '<span class="pill ' + (isNow(s, now) ? "now" : "later") + '">' + (isNow(s, now) ? "now" : "later") + "</span>" +
       (ov ? '<span class="pill ov">' + esc(ov) + "</span>" : "") + "</h3>" +
       '<p class="say">' + esc(s.text) + '</p><p class="time">' + clock(s.startAt) + " to " + clock(s.endAt) + ", " + when(s, now) + "</p></div></div>" +
-      '<div class="resp" role="group" aria-label="Answer ' + esc(s.name) + '">' + KINDS.map(([k, l, i]) =>
-        '<button type="button" class="' + k + '" data-answer="' + k + '" data-id="' + esc(s.id) + '" aria-pressed="' + (kind === k) + '">' + (k === "like" ? i + " " : "") + l + "</button>").join("") +
-      '</div><p class="ans">' + answersLine(s.responses, kind) + "</p></article>";
+      (mine ? "" : '<div class="resp" role="group" aria-label="Answer ' + esc(s.name) + '">' + KINDS.map(([k, l, i]) =>
+        '<button type="button" class="' + k + '" data-answer="' + k + '" data-id="' + esc(s.id) + '" aria-pressed="' + (kind === k) + '">' + (k === "like" ? i + " " : "") + l + "</button>").join("") + "</div>") +
+      '<div class="allnotes">' + said(s, list, state).map((r) => "<p>" + face(r.name, true) + "<span><b>" + esc(r.name) + "</b> next time, " + esc(r.note) + "</span></p>").join("") + "</div>" +
+      '<p class="ans">' + answersLine(list.filter((r) => !r.note), noteOf(s, state) ? "" : kind) + "</p></article>";
   }
   // One post on the board, answerable right there.
 
@@ -189,6 +190,18 @@
     food: '<path d="M36 34q-7-9 0-17M52 32q-7-9 0-17M68 34q-7-9 0-17" class="steam" fill="none" stroke="#f2f2f4" stroke-width="5" stroke-linecap="round"/><path d="M8 48H92Q90 88 62 92H38Q10 88 8 48Z" fill="#2f7cf6"/><path d="M8 48H92L91 58H9Z" fill="#f2f2f4"/>',
   };
   const prop = (s) => PROPS[s.activity] ? '<svg class="prop ' + s.activity + '" viewBox="0 0 100 100" aria-hidden="true">' + PROPS[s.activity] + "</svg>" : "";
+
+  // "Next time" with words: they say it under the post. Tap to read them all.
+  const noteOf = (s, state) => (state.myNotes || {})[s.id] || "";
+  const said = (s, list, state) => list.filter((r) => r.note).concat(noteOf(s, state) ? [{ name: "You", note: noteOf(s, state) }] : []);
+  function notes(s, list, state, now, next) {
+    const all = said(s, list, state);
+    if (!all.length) return "";
+    return '<button type="button" class="notes" data-open="' + esc(s.id) + '">' + all.map((r) => {
+      const f = fresh(s.name + "|" + s.text + "~" + r.name + r.note, now, next);
+      return "<span" + (f ? ' class="in"' + f : "") + ">" + face(r.name, true) + "<span><b>" + esc(r.name) + "</b> next time, " + esc(r.note) + "</span></span>";
+    }).join("") + (all.length > 1 ? "<em>+" + (all.length - 1) + "</em>" : "") + "</button>";
+  }
 
   // A character saying their post. Whoever joins comes and stands with them.
   function status(s, state, now, next) {
@@ -210,7 +223,8 @@
         ? '<div class="resp two"><button type="button" data-edit>Change</button><button type="button" data-end>End</button></div>'
         : '<div class="resp" role="group" aria-label="Answer ' + esc(s.name) + '">' + KINDS.map(([k, l, i]) =>
           '<button type="button" class="' + k + '" data-answer="' + k + '" data-id="' + esc(s.id) + '" aria-label="' + l + '" aria-pressed="' + (kind === k) + '"><i>' + i + "</i><span>" + l + "</span></button>").join("") + "</div>") +
-      '<p class="ans">' + answersLine(list.filter((r) => r.kind !== "join"), mine || kind === "join" ? "" : kind) + "</p></article>";
+      notes(s, list, state, now, next) +
+      '<p class="ans">' + answersLine(list.filter((r) => r.kind !== "join" && !r.note), mine || kind === "join" || noteOf(s, state) ? "" : kind) + "</p></article>";
   }
 
   // Wide but short windows put the dock beside the friends instead of under them.
@@ -280,10 +294,11 @@
       c.addEventListener("animationend", (e) => { if (e.target === c) c.classList.remove("fly"); });
     });
     if (sheetId) {
-      const s = friends.find((f) => f.id === sheetId);
+      const s = friends.concat(state.myStatus || []).find((f) => f.id === sheetId);
       if (s) $("sheetBody").innerHTML = card(s, state, now) + '<button type="button" class="ghost" data-close>Done</button>';
       else if (sheet.open) sheet.close();
     }
+    showBell();
     if (selector) {
       const again = (sheet.open ? sheet : board).querySelector(selector);
       if (again) again.focus({ preventScroll: true });
@@ -329,9 +344,11 @@
       render();
       const again = document.querySelector((sheet.open ? "#sheet " : "#board ") + '[data-id="' + CSS.escape(d.id) + '"][data-answer="' + d.answer + '"]');
       if (again && !same && !RM.matches) again.classList.add("pressed");
+      if (!same && d.answer === "next") askNote(d.id);
     } else if (d.open) { sheetId = d.open; render(); sheet.showModal(); }
     else if (d.close !== undefined) b.closest("dialog").close();
     else if (d.edit !== undefined) { text.value = store.load().myStatus.text; composer(); text.focus(); text.select(); }
+    else if (d.bell !== undefined) bell();
     else if (d.write !== undefined) text.focus();
     else if (d.invite !== undefined) invite();
     else if (d.end !== undefined) {
@@ -348,6 +365,53 @@
     }
   });
   sheet.addEventListener("close", () => { sheetId = null; });
+
+  /* ---------- "Next time", with a few words ---------- */
+
+  let noteId = null;
+  function askNote(id) {
+    const s = store.load().friends.find((f) => f.id === id);
+    if (!s) return;
+    if (sheet.open) sheet.close();
+    noteId = id;
+    $("noteTitle").textContent = "Next time with " + s.name;
+    $("noteHost").innerHTML = face(s.name, true) + "<p>" + esc(s.text) + "</p>";
+    $("noteText").value = "";
+    $("note").showModal(); $("noteText").focus();
+  }
+  $("noteForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const words = $("noteText").value.trim();
+    // Their post may have ended while you were typing.
+    if (words && live(store.load(), Date.now()).some((f) => f.id === noteId)) { store.respond(noteId, "next", words); buzz(); }
+    else if (words) toast("That post just ended.");
+    $("note").close(); render();
+  });
+
+  /* ---------- Notifications ---------- */
+
+  function showBell() {
+    const p = store.live && store.joined() ? store.pings() : "none", ready = !!store.load().pushKey;
+    $("bellBtn").hidden = !ready || p === "none" || p === "on";
+    if ($("pingBtn")) { $("pingBtn").hidden = !ready || p === "none"; $("pingBtn").textContent = p === "on" ? "Turn off notifications" : "Turn on notifications"; }
+  }
+  async function bell() {
+    const p = store.pings();
+    if (p === "homescreen") {
+      if (!$("you").open) { drawPicker(); $("you").showModal(); }
+      $("more").open = true; $("more").scrollIntoView({ block: "end" });
+      return toast("On iPhone, add Effort to your home screen first.");
+    }
+    if (p === "blocked") return toast("Notifications are blocked. Allow them for this site in your browser settings.");
+    $("bellBtn").disabled = $("pingBtn").disabled = true;
+    try {
+      if (p === "on") { await store.pingsOff(); toast("Notifications are off."); }
+      else if (await store.pingsOn()) { buzz(); toast("You'll hear when friends are around."); }
+      else toast("No problem. The bell is here if you change your mind.");
+    } catch (e) { toast("That didn't work. Check your connection and try again."); }
+    $("bellBtn").disabled = $("pingBtn").disabled = false;
+    showBell();
+  }
 
   /* ---------- Your character ---------- */
 

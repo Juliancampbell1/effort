@@ -6,7 +6,7 @@
  *   postStatus({text,startAt,endAt})
  *   clearMyStatus()
  *   setMe({shape,extra,color})   my character
- *   respond(statusId, kind)     kind: "join" | "like" | "next" | null
+ *   respond(statusId, kind, note)   kind: "join" | "like" | "next" | null; note: a few words with "next"
  *   addSimulatedResponse(kind, name)   (demo only)
  *   reset({quiet})             (demo only; quiet = nobody has posted)
  *
@@ -183,18 +183,20 @@
 
   // kind === null clears my answer. One answer per status: choosing a new
   // kind replaces the old one, tapping the same kind again undoes it.
-  LocalDataStore.prototype.respond = function (statusId, kind) {
+  LocalDataStore.prototype.respond = function (statusId, kind, note) {
     this.load();
+    var notes = this.state.myNotes || (this.state.myNotes = {});
+    if (note) notes[statusId] = note; else delete notes[statusId];
     if (kind) this.state.myResponses[statusId] = kind;
     else delete this.state.myResponses[statusId];
     this.save();
   };
 
-  LocalDataStore.prototype.addSimulatedResponse = function (name, kind) {
+  LocalDataStore.prototype.addSimulatedResponse = function (name, kind, note) {
     this.load();
     if (!this.state.myStatus) return false;
     if (this.state.responsesToMe.some(function (r) { return r.name === name; })) return false;
-    this.state.responsesToMe.push({ name: name, kind: kind });
+    this.state.responsesToMe.push({ name: name, kind: kind, note: note });
     this.save();
     return true;
   };

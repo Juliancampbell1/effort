@@ -22,6 +22,7 @@
     <header class="top">
       <div class="string" id="lights" aria-hidden="true"></div>
       <div class="name"><h1>Effort</h1><p id="boardTitle" aria-live="polite"></p></div>
+      <button class="bell" id="bellBtn" type="button" data-bell aria-label="Turn on notifications" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6c0 5-2 6.500-2 8h16c0-1.500-2-3-2-8a6 6 0 0 0-6-6ZM10 20.500h4"/></svg></button>
       <button class="mebtn" id="meBtn" type="button" data-me aria-label="Change your character"></button>
     </header>
     <p class="tagline">Wondering where your friends are? So are they.</p>
@@ -48,6 +49,15 @@
   </div>
 
   <dialog id="sheet" aria-label="Status"><div id="sheetBody"></div></dialog>
+  <dialog id="note" aria-labelledby="noteTitle">
+    <form id="noteForm">
+      <h2 id="noteTitle"></h2>
+      <div class="notehost" id="noteHost"></div>
+      <div class="bar"><input id="noteText" type="text" maxlength="60" aria-label="Add a few words" placeholder="I'm off at 9 tomorrow" autocomplete="off" enterkeyhint="send">
+      <button class="post" type="submit">Send</button></div>
+      <button class="ghost" type="button" data-close>No words, just next time</button>
+    </form>
+  </dialog>
   <dialog id="join" aria-labelledby="joinTitle">
     <form id="joinForm">
       <div class="youtop"><div class="mebig"></div><div><h2 id="joinTitle">You belong here</h2><p>Say when you're free. See who else is.</p></div></div>
@@ -62,13 +72,14 @@
     <div class="youtop"><div class="mebig"></div><div><h2 id="youTitle">Your character</h2><p>This is how friends spot you.</p></div></div>
     <div class="picker"></div>
     <button class="post" type="button" data-close>Done</button>
+    <button class="ghost" id="pingBtn" type="button" data-bell data-live>Turn on notifications</button>
     <button class="ghost" type="button" data-invite data-live>Invite friends</button>
-    <details>
+    <details id="more">
       <summary>More</summary>
       <p data-demo>This is a demo. These friends are simulated and nothing leaves this phone.</p>
-      <p data-live>Only people with your group's code see this board. Posts disappear when they end.</p>
+      <p data-live>Only people with your group's code see this board. Posts and notes disappear when they end. Notifications: a friend posts, someone joins you, or someone says next time with words.</p>
       <p><strong>Android (Chrome):</strong> menu, then “Add to Home screen”.</p>
-      <p><strong>iPhone (Safari):</strong> Share, then “Add to Home Screen”. <span data-live>Open it from there and enter your name and the code <b id="myCode"></b> once more.</span></p>
+      <p><strong>iPhone (Safari):</strong> Share, then “Add to Home Screen”. <span data-live>Open it from there, enter your name and the code <b id="myCode"></b> once more, then tap the bell for notifications.</span></p>
       <button class="ghost" id="installBtn" type="button" hidden>Add to home screen</button>
       <button class="ghost" id="resetBtn" type="button" data-demo>Reset demo</button>
       <button class="ghost" id="leaveBtn" type="button" data-live>Leave this board</button>

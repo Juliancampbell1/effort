@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const KEY = "effort.live.v1", EVERY = 10000;
-  const blank = () => ({ version: 1, me: null, myName: "", myStatus: null, friends: [], roster: [], myResponses: {}, responsesToMe: [] });
+  const blank = () => ({ version: 1, me: null, myName: "", myStatus: null, friends: [], roster: [], myResponses: {}, myNotes: {}, responsesToMe: [] });
 
   class RemoteDataStore {
     constructor(cfg) {
@@ -23,6 +23,9 @@
       document.addEventListener("visibilitychange", go);
       window.addEventListener("online", go);
       go();
+      // Phones quietly change their notification address now and then.
+      if (this.joined() && this.pings() === "on") this.subscribe().catch(() => {});
+      if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", go);
     }
     save() { try { localStorage.setItem(KEY, JSON.stringify(this.saved)); } catch (e) { /* memory only */ } }
     joined() { return !!this.saved.token; }
@@ -48,14 +51,14 @@
     take(d) {
       if (d.reason === "signed_out") { this.saved = { token: "", code: this.saved.code, state: blank() }; this.save(); this.seen = ""; return this.onChange(); }
       const s = blank(), look = ({ shape, extra, color }) => ({ shape, extra, color });
-      s.myName = d.me.name; s.me = look(d.me); s.roster = d.roster;
+      s.myName = d.me.name; s.pushKey = d.pushKey || ""; s.me = look(d.me); s.roster = d.roster;
       d.statuses.forEach((x) => {
         const st = { id: x.id, name: x.mine ? "You" : x.name, text: x.text, activity: x.activity, startAt: x.startAt, endAt: x.endAt,
-          responses: x.answers.filter((a) => !a.mine).map(({ name, kind }) => ({ name, kind })) };
+          responses: x.answers.filter((a) => !a.mine).map(({ name, kind, note }) => ({ name, kind, note })) };
         if (x.mine) { s.myStatus = st; s.responsesToMe = st.responses; return; }
         s.friends.push(st);
         const mine = x.answers.find((a) => a.mine);
-        if (mine) s.myResponses[x.id] = mine.kind;
+        if (mine) { s.myResponses[x.id] = mine.kind; if (mine.note) s.myNotes[x.id] = mine.note; }
       });
       const now = JSON.stringify(d);
       const before = this.saved.state;
@@ -115,10 +118,39 @@
       this.saved.state.myStatus = null; this.saved.state.responsesToMe = [];
       this.save(); this.send("end", {});
     }
-    respond(id, kind) {
-      const r = this.saved.state.myResponses;
+    respond(id, kind, note) {
+      const r = this.saved.state.myResponses, n = this.saved.state.myNotes || (this.saved.state.myNotes = {});
       if (kind) r[id] = kind; else delete r[id];
-      this.save(); this.send("answer", { p_status: id, p_kind: kind || null });
+      if (note) n[id] = note; else delete n[id];
+      this.save(); this.send("answer", { p_status: id, p_kind: kind || null, p_note: note || null });
+    }
+
+    /* Notifications: "on", "off", "blocked", "homescreen" (iPhone, not added yet) or "none". */
+    pings() {
+      if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) return navigator.standalone === false ? "homescreen" : "none";
+      if (Notification.permission === "denied") return "blocked";
+      return this.saved.push && Notification.permission === "granted" ? "on" : "off";
+    }
+    async pingsOn() {
+      if (await Notification.requestPermission() !== "granted") return false;
+      await this.subscribe();
+      return true;
+    }
+    async subscribe() {
+      const reg = await navigator.serviceWorker.ready, key = this.saved.state.pushKey;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      const { endpoint, keys } = sub.toJSON();
+      if (this.saved.push === endpoint) return;
+      const d = await this.rpc("push", { p_token: this.saved.token, p_sub: { endpoint, p256dh: keys.p256dh, auth: keys.auth } });
+      if (!d.ok) throw new Error("push " + d.reason);
+      this.saved.push = endpoint; this.save();
+    }
+    async pingsOff() {
+      const d = await this.rpc("push", { p_token: this.saved.token, p_sub: null });
+      this.saved.push = ""; this.save();
+      const sub = d && await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
     }
     setMe(me) {
       this.saved.state.me = me; this.save();
