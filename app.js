@@ -397,20 +397,71 @@
   }
   async function bell() {
     const p = store.pings();
-    if (p === "homescreen") {
-      if (!$("you").open) { drawPicker(); $("you").showModal(); }
-      $("more").open = true; $("more").scrollIntoView({ block: "end" });
-      return toast("On iPhone, add Effort to your home screen first.");
-    }
-    if (p === "blocked") return toast("Notifications are blocked. Allow them for this site in your browser settings.");
-    $("bellBtn").disabled = $("pingBtn").disabled = true;
+    if (p === "homescreen" || p === "blocked") return openSetup();
+    const all = [$("bellBtn"), $("pingBtn"), $("setupGo")];
+    all.forEach((b) => { b.disabled = true; });
     try {
       if (p === "on") { await store.pingsOff(); toast("Notifications are off."); }
       else if (await store.pingsOn()) { buzz(); toast("You'll hear when friends are around."); }
       else toast("No problem. The bell is here if you change your mind.");
     } catch (e) { toast("That didn't work. Check your connection and try again."); }
-    $("bellBtn").disabled = $("pingBtn").disabled = false;
+    all.forEach((b) => { b.disabled = false; });
     showBell();
+    if ($("setup").open) { if (store.pings() === "on") $("setup").close(); else openSetup(); }
+  }
+
+  // How to get notifications, for the phone in their hand first. The other phone is one tap away.
+  const SHARE = '<svg class="glyph" viewBox="0 0 24 24" role="img" aria-label="square with an arrow"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg>';
+  let phone = "android", asked = false;
+  function steps() {
+    const p = store.pings(), here = phone === (store.ios() ? "iphone" : "android"), code = store.code() || (location.hash.match(/join=([\w-]+)/) || [])[1] || "";
+    const inApp = here && phone === "iphone" && navigator.standalone, ready = here && p === "off" && store.joined();
+    let list, hint = "";
+    if (here && p === "blocked") {
+      list = phone === "iphone" ? ["Open your iPhone's <b>Settings</b>, then <b>Notifications</b>.", "Find <b>Effort</b> and turn on <b>Allow Notifications</b>."]
+        : ["Tap the icon left of the web address.", "Tap <b>Permissions</b>, then turn on <b>Notifications</b>.", "Come back here and tap the bell."];
+      hint = "Notifications are blocked for Effort right now.";
+    } else if (phone === "iphone" && !inApp) {
+      list = ["In Safari, tap Share " + SHARE + ". Don't see it? Tap <b>•••</b> first.", "Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.",
+        "Open Effort from your home screen. Enter your name" + (code ? " and code <b class=\"code\">" + esc(showCode(code.replace(/-/g, "").toUpperCase())) + "</b>" : " and your invite code") + (store.joined() && here ? ", then tap <b>That's me</b>." : "."),
+        "Tap <b>Turn on notifications</b>, then <b>Allow</b>."];
+      hint = here ? "Opened this inside another app? Open the link in Safari first." : "";
+    } else if (here && p === "none") {
+      list = ["Open this link in <b>Chrome</b>. This browser can't show notifications.", "Tap <b>Turn on notifications</b>, then <b>Allow</b>."];
+    } else {
+      list = ["Tap <b>Turn on notifications</b>" + (ready ? " below." : "."), "Your phone asks if it's OK. Tap <b>Allow</b>."];
+      hint = here ? "" : "Open the invite link in Chrome.";
+    }
+    $("steps").innerHTML = list.map((t) => "<li><span>" + t + "</span></li>").join("");
+    $("setupHint").textContent = hint;
+    $("setupGo").hidden = !ready;
+    $("setupSkip").textContent = here && p === "homescreen" && !store.joined() ? "Skip, just use it here" : ready ? "Not now" : "Got it";
+    document.querySelectorAll("[data-phone]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.phone === phone));
+  }
+  function openSetup() {
+    phone = store.ios() ? "iphone" : "android"; asked = true;
+    const who = Object.assign(Ch.fromName("Maya"), { name: "A friend" });   // a sample, never a real person's name
+    $("peek").innerHTML = face(who, true) + "<span><b>" + esc(who.name) + "</b>Halo, need two</span><small>now</small>";
+    steps();
+    if ($("you").open) $("you").close();
+    if (!$("setup").open) $("setup").showModal();
+  }
+  // Shown when they open Effort, at most once a day, until notifications are on.
+  function offerSetup() {
+    if (asked || !store.live || document.querySelector("dialog[open]:not(#join)")) return;
+    const p = store.pings(), touch = navigator.maxTouchPoints > 0;
+    if (store.joined() ? !(p === "homescreen" || p === "off" && store.load().pushKey || p === "none" && touch) : p !== "homescreen") return;
+    let last = 0;
+    try { last = +localStorage.getItem("effort.setup") || 0; } catch (e) { /* ask again next time */ }
+    if (Date.now() - last > 20 * 60 * MIN) openSetup();
+  }
+  if (store.live) {
+    $("setupGo").addEventListener("click", bell);
+    $("setup").querySelector(".phones").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { phone = b.dataset.phone; steps(); } });
+    $("setup").addEventListener("close", () => {
+      try { localStorage.setItem("effort.setup", Date.now()); } catch (e) { /* private window */ }
+      if ($("join").open) $("joinName").focus();
+    });
   }
 
   /* ---------- Your character ---------- */
@@ -446,7 +497,7 @@
     drawPicker();
     document.querySelectorAll("dialog[open]").forEach((d) => { if (d.id !== "join") d.close(); });
     if (!$("join").open) $("join").showModal();
-    $("joinName").focus();
+    $("joinName").focus(); offerSetup();
   }
   let claim = false;
   $("joinName").addEventListener("input", () => { claim = false; $("joinBtn").textContent = "I'm in"; $("joinOops").textContent = ""; });
@@ -462,7 +513,7 @@
     $("joinBtn").disabled = false;
     if (!why) {
       history.replaceState(null, "", location.pathname);
-      $("join").close(); render(true);
+      $("join").close(); render(true); offerSetup();
       return;
     }
     $("joinOops").textContent = {
@@ -490,6 +541,7 @@
       $("myCode").textContent = showCode(store.code());
       const old = before ? before.responsesToMe : [], fresh = store.load().responsesToMe.find((r) => !old.some((o) => o.name === r.name));
       render(); if (fresh && fresh.kind === "like") hearts();
+      offerSetup();
     };
   }
   document.querySelectorAll(store.live ? "[data-demo]" : "[data-live]").forEach((el) => el.remove());
@@ -533,7 +585,7 @@
 
   composer(); render(true); simulate();
   if (store.live) {
-    if (store.joined()) $("myCode").textContent = showCode(store.code()); else askToJoin();
+    if (store.joined()) { $("myCode").textContent = showCode(store.code()); offerSetup(); } else askToJoin();
     store.start();
   }
   if (document.fonts) document.fonts.ready.then(() => render());

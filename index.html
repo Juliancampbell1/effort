@@ -58,6 +58,15 @@
       <button class="ghost" type="button" data-close>No words, just next time</button>
     </form>
   </dialog>
+  <dialog id="setup" aria-labelledby="setupTitle" data-live>
+    <div class="peek" id="peek" aria-hidden="true"></div>
+    <h2 id="setupTitle" tabindex="-1" autofocus>Know when friends are around</h2>
+    <div class="phones" role="group" aria-label="Which phone?"><button type="button" data-phone="android">Android</button><button type="button" data-phone="iphone">iPhone</button></div>
+    <ol class="steps" id="steps"></ol>
+    <p class="hint" id="setupHint"></p>
+    <button class="post" type="button" id="setupGo">Turn on notifications</button>
+    <button class="ghost" type="button" id="setupSkip" data-close>Not now</button>
+  </dialog>
   <dialog id="join" aria-labelledby="joinTitle">
     <form id="joinForm">
       <div class="youtop"><div class="mebig"></div><div><h2 id="joinTitle">You belong here</h2><p>Say when you're free. See who else is.</p></div></div>

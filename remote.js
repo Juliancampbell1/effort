@@ -127,10 +127,11 @@
 
     /* Notifications: "on", "off", "blocked", "homescreen" (iPhone, not added yet) or "none". */
     pings() {
-      if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) return navigator.standalone === false ? "homescreen" : "none";
+      if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) return this.ios() && !navigator.standalone ? "homescreen" : "none";
       if (Notification.permission === "denied") return "blocked";
       return this.saved.push && Notification.permission === "granted" ? "on" : "off";
     }
+    ios() { return "standalone" in navigator && navigator.maxTouchPoints > 0; }
     async pingsOn() {
       if (await Notification.requestPermission() !== "granted") return false;
       await this.subscribe();
