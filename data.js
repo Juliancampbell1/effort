@@ -47,9 +47,10 @@
   // Which "frequent" group a status belongs to (gaming first, decision Q5).
   function guessActivity(text) {
     var t = String(text).toLowerCase();
-    if (/minecraft|halo|gam(e|es|ing) night|gaming|playing|xbox|party's open|ranked|lobby/.test(t)) return "gaming";
-    if (/watch|movie|show|stream|episode/.test(t)) return "watching";
-    if (/food|eat|dinner|lunch|grabbing|pizza|cook|coffee/.test(t)) return "food";
+    // "Minecraft" means playing it, unless they say they're watching it.
+    if (/\bwatch|movie|episode|video|youtube|twitch|\b(a|the|tv) shows?\b/.test(t)) return "watching";
+    if (/minecraft|halo|fortnite|roblox|xbox|playstation|gaming|playing|\bgam(e|es)\b|party's open|ranked|lobby/.test(t)) return "gaming";
+    if (/food|\beat|dinner|lunch|breakfast|grabbing|pizza|cook|coffee/.test(t)) return "food";
     return "around";
   }
 
