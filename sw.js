@@ -3,7 +3,7 @@
  * Bump CACHE_VERSION whenever shell files change so installed phones update.
  * Also shows notifications sent by db/push/index.ts and opens the board from them.
  */
-var CACHE_VERSION = "effort-shell-v10";
+var CACHE_VERSION = "effort-shell-v11";
 var SHELL = [
   "./",
   "./index.html",
@@ -63,9 +63,12 @@ self.addEventListener("fetch", function (event) {
 self.addEventListener("push", function (event) {
   var m = {};
   try { m = event.data.json(); } catch (e) { /* show the plain one */ }
+  var clock = function (t) { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+  var body = m.body || "Something new on the board.";
+  if (m.til) body += m.from ? "\nFree " + clock(m.from) + " to " + clock(m.til) : "\nFree til " + clock(m.til);
   event.waitUntil(Promise.all([
     self.registration.showNotification(m.title || "Effort", {
-      body: m.body || "Something new on the board.", tag: m.tag || "effort", renotify: !m.silent, silent: !!m.silent,
+      body: body, tag: m.tag || "effort", renotify: !m.silent, silent: !!m.silent,
       icon: "./icons/icon-192.png",
     }),
     self.clients.matchAll({ type: "window" }).then(function (list) { list.forEach(function (c) { c.postMessage("new"); }); }),

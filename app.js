@@ -10,10 +10,10 @@
 
   const STARTS = [[0, "Now"], [30, "In 30 min"], [60, "In 1 hour"], [120, "In 2 hours"]];
   const DURS = [[5, "5 min"], [30, "30 min"], [60, "1 hour"], [120, "2 hrs"], [180, "3 hrs"]];
-  const KINDS = [["join", "Join", "✓"], ["like", "Like", "♥"], ["next", "Next time", "↷"]];
-  // Simulated answers to your post: a few join, everyone answers.
+  const KINDS = [["join", "Maybe I'll drop in", "👋"], ["like", "Like", "♥"], ["next", "Next time", "↷"]];
+  // Simulated answers to your post: some might drop in, everyone answers.
   const ANSWERS = [
-    ["Theo", "join", 900], ["Nina", "like", 2000], ["Alex", "next", 3200, "I'm off at 9 tomorrow"],
+    ["Theo", "join", 900], ["Nina", "like", 2000], ["Alex", "next", 3200, "Sounds fun, let me know next time"],
     ["Maya", "join", 4500], ["Sam", "like", 5900], ["Zoe", "next", 7300],
   ];
   let start = 0, dur = D.usuals().dur;
@@ -32,7 +32,7 @@
   function when(s, now) {
     if (!isNow(s, now)) return "at " + clock(s.startAt);
     const left = Math.round((s.endAt - now) / MIN);
-    return left <= 1 ? "ending now" : span(left) + " left";
+    return left <= 1 ? "ending now" : "til " + clock(s.endAt);
   }
 
   /* ---------- People ---------- */
@@ -150,7 +150,7 @@
   function answersLine(list, mineKind) {
     const all = (mineKind ? [{ name: "You", kind: mineKind }] : []).concat(list || []);
     const names = (k) => all.filter((r) => r.kind === k).map((r) => esc(r.name)).join(", ");
-    return [["join", "Joining"], ["like", "♥"], ["next", "Next time"]]
+    return [["join", "Might drop in"], ["like", "♥"], ["next", "Next time"]]
       .filter(([k]) => names(k)).map(([k, l]) => "<span><b>" + l + "</b> " + names(k) + "</span>").join("");
   }
   function overlapText(s, state, now) {
@@ -166,10 +166,10 @@
     return '<article class="card"><div class="who">' + face(s.name, isNow(s, now)) +
       "<div><h3>" + esc(s.name) + '<span class="pill ' + (isNow(s, now) ? "now" : "later") + '">' + (isNow(s, now) ? "now" : "later") + "</span>" +
       (ov ? '<span class="pill ov">' + esc(ov) + "</span>" : "") + "</h3>" +
-      '<p class="say">' + esc(s.text) + '</p><p class="time">' + clock(s.startAt) + " to " + clock(s.endAt) + ", " + when(s, now) + "</p></div></div>" +
+      '<p class="say">' + esc(s.text) + '</p><p class="time">' + clock(s.startAt) + " to " + clock(s.endAt) + (isNow(s, now) ? ", " + span(Math.max(1, Math.round((s.endAt - now) / MIN))) + " left" : "") + "</p></div></div>" +
       (mine ? "" : '<div class="resp" role="group" aria-label="Answer ' + esc(s.name) + '">' + KINDS.map(([k, l, i]) =>
         '<button type="button" class="' + k + '" data-answer="' + k + '" data-id="' + esc(s.id) + '" aria-pressed="' + (kind === k) + '">' + (k === "like" ? i + " " : "") + l + "</button>").join("") + "</div>") +
-      '<div class="allnotes">' + said(s, list, state).map((r) => "<p>" + face(r.name, true) + "<span><b>" + esc(r.name) + "</b> next time, " + esc(r.note) + "</span></p>").join("") + "</div>" +
+      '<div class="allnotes">' + said(s, list, state).map((r) => "<p>" + face(r.name, true) + "<span><b>" + esc(r.name) + "</b> " + esc(r.note) + "</span></p>").join("") + "</div>" +
       '<p class="ans">' + answersLine(list.filter((r) => !r.note), noteOf(s, state) ? "" : kind) + "</p></article>";
   }
   // One post on the board, answerable right there.
@@ -199,11 +199,11 @@
     if (!all.length) return "";
     return '<button type="button" class="notes" data-open="' + esc(s.id) + '">' + all.map((r) => {
       const f = fresh(s.name + "|" + s.text + "~" + r.name + r.note, now, next);
-      return "<span" + (f ? ' class="in"' + f : "") + ">" + face(r.name, true) + "<span><b>" + esc(r.name) + "</b> next time, " + esc(r.note) + "</span></span>";
+      return "<span" + (f ? ' class="in"' + f : "") + ">" + face(r.name, true) + "<span><b>" + esc(r.name) + "</b> " + esc(r.note) + "</span></span>";
     }).join("") + (all.length > 1 ? "<em>+" + (all.length - 1) + "</em>" : "") + "</button>";
   }
 
-  // A character saying their post. Whoever joins comes and stands with them.
+  // A character saying their post. Whoever might drop in comes and stands with them.
   function status(s, state, now, next) {
     const mine = s === state.myStatus, on = isNow(s, now), kind = state.myResponses[s.id], id = s.name + "|" + s.text;
     const list = mine ? state.responsesToMe : s.responses;
@@ -218,7 +218,7 @@
       (joins.length ? '<div class="party">' + joins.map((n) => {
         const f = fresh(id + "+" + n, now, next);
         return "<span" + (f ? ' class="hop"' + f : "") + ">" + face(n, true) + "</span>";
-      }).join("") + "<b><i>Party of </i>" + (joins.length + 1) + "</b></div>" : "") +
+      }).join("") + "<b>" + (joins.length > 1 ? joins.length : "<i>" + esc(joins[0]) + "</i><u>1</u>") + "<i> might drop in</i></b></div>" : "") +
       (mine
         ? '<div class="resp two"><button type="button" data-edit>Change</button><button type="button" data-end>End</button></div>'
         : '<div class="resp" role="group" aria-label="Answer ' + esc(s.name) + '">' + KINDS.map(([k, l, i]) =>
@@ -249,7 +249,7 @@
     const party = friends.flatMap((f) => f.responses).concat(state.myStatus ? state.responsesToMe : []).filter((r) => r.kind === "join").map((r) => r.name);
     const rest = roster().filter((r) => !friends.some((f) => f.name === r.name) && !party.includes(r.name));
     if (!rest.length && roster().length) return "";
-    return (rest.length ? '<section class="rest"><h2>Also in the group</h2>' : "<section>") + '<div class="crew">' + rest.map((r) => "<span>" + face(r.name, false) + "<em>" + esc(r.name) + "</em></span>").join("") + "</div></section>" +
+    return (rest.length ? '<section class="rest"><h2>Everyone else</h2>' : "<section>") + '<div class="crew">' + rest.map((r) => "<span>" + face(r.name, false) + "<em>" + esc(r.name) + "</em></span>").join("") + "</div></section>" +
       (store.live && !roster().length ? '<button type="button" class="seats" data-invite><i></i><i></i><i></i><span>Invite friends</span></button>' : "");
   }
 
@@ -377,16 +377,16 @@
     $("noteTitle").textContent = "Next time with " + s.name;
     $("noteHost").innerHTML = face(s.name, true) + "<p>" + esc(s.text) + "</p>";
     $("noteText").value = "";
-    $("note").showModal(); $("noteText").focus();
+    $("note").showModal();
   }
-  $("noteForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const words = $("noteText").value.trim();
+  const sendNote = (words) => {
     // Their post may have ended while you were typing.
     if (words && live(store.load(), Date.now()).some((f) => f.id === noteId)) { store.respond(noteId, "next", words); buzz(); }
     else if (words) toast("That post just ended.");
     $("note").close(); render();
-  });
+  };
+  $("noteForm").addEventListener("submit", (e) => { e.preventDefault(); sendNote($("noteText").value.trim()); });
+  $("noteQuick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) sendNote(b.textContent); });
 
   /* ---------- Notifications ---------- */
 

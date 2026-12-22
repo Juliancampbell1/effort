@@ -51,11 +51,12 @@
   <dialog id="sheet" aria-label="Status"><div id="sheetBody"></div></dialog>
   <dialog id="note" aria-labelledby="noteTitle">
     <form id="noteForm">
-      <h2 id="noteTitle"></h2>
+      <h2 id="noteTitle" tabindex="-1" autofocus></h2>
       <div class="notehost" id="noteHost"></div>
-      <div class="bar"><input id="noteText" type="text" maxlength="60" aria-label="Add a few words" placeholder="I'm off at 9 tomorrow" autocomplete="off" enterkeyhint="send">
+      <div class="quick" id="noteQuick" role="group" aria-label="Quick answers"><button type="button">Sounds fun, let me know next time</button><button type="button">I'm down next time</button></div>
+      <div class="bar"><input id="noteText" type="text" maxlength="60" aria-label="Say it your way" placeholder="Or say it your way" autocomplete="off" enterkeyhint="send">
       <button class="post" type="submit">Send</button></div>
-      <button class="ghost" type="button" data-close>No words, just next time</button>
+      <button class="ghost" type="button" data-close>Just "next time"</button>
     </form>
   </dialog>
   <dialog id="setup" aria-labelledby="setupTitle" data-live>
@@ -86,7 +87,7 @@
     <details id="more">
       <summary>More</summary>
       <p data-demo>This is a demo. These friends are simulated and nothing leaves this phone.</p>
-      <p data-live>Only people with your group's code see this board. Posts and notes disappear when they end. Notifications: a friend posts, someone joins you, or someone says next time with words.</p>
+      <p data-live>Only people with your invite code see this. Posts and notes disappear when they end. Notifications: a friend posts, someone might drop in, or someone answers with words. Nobody has to answer.</p>
       <p><strong>Android (Chrome):</strong> menu, then “Add to Home screen”.</p>
       <p><strong>iPhone (Safari):</strong> Share, then “Add to Home Screen”. <span data-live>Open it from there, enter your name and the code <b id="myCode"></b> once more, then tap the bell for notifications.</span></p>
       <button class="ghost" id="installBtn" type="button" hidden>Add to home screen</button>

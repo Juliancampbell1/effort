@@ -91,8 +91,8 @@ h1{font-size:30px;letter-spacing:-.02em}
 .pill.later{color:var(--later);background:color-mix(in srgb,var(--later) 16%,transparent)}
 .say{margin-top:4px;font-size:17px;overflow-wrap:anywhere}
 .time{margin-top:3px;color:var(--mute);font-size:14.5px}
-.resp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.resp button{min-height:52px;padding:0 4px;border:0;border-radius:16px;background:var(--field)}
+.resp{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-top:14px}
+.resp button{min-height:52px;min-width:48px;padding:0 10px;white-space:nowrap;border:0;border-radius:16px;background:var(--field)}
 .join{--r:var(--join)}.like{--r:var(--like)}.next{--r:var(--next)}
 .resp [aria-pressed=true]{background:var(--r);color:var(--dark)}
 .pressed{animation:press calc(.4s*var(--k)) var(--spring)}
@@ -129,9 +129,9 @@ h1{font-size:30px;letter-spacing:-.02em}
 .fuse.low::after{background:linear-gradient(90deg,#ff5252 60%,#ffd9a8);animation:low 1.4s ease-in-out infinite alternate}@keyframes low{to{opacity:.5}}
 .soon .bubble{background:none;box-shadow:inset 0 0 0 1.5px var(--line);padding-bottom:12px}.soon .bubble::before{display:none}
 .status .resp{grid-area:resp;margin-top:12px}.status .resp button{min-height:46px}.resp.two{grid-template-columns:1fr 1fr}
-.resp i{font-style:normal}.status .join i,.status .next i{display:none}.status .like i{margin-right:6px}
+.resp i{font-style:normal}@media(max-width:400px){.resp button{font-size:15px}.status .resp .like span{display:none}.status .resp .like i{margin:0}}.status .join i,.status .next i{display:none}.status .like i{margin-right:6px}
 .status .ans{grid-area:ans;margin-top:9px}
-.party{grid-area:party;display:flex;align-items:center;gap:5px;margin-top:12px}.party .face{--s:34px}.party b{margin-left:4px;font:700 17px Gabarito,sans-serif;color:var(--join);white-space:nowrap}.party i{font-style:normal}
+.party{grid-area:party;display:flex;align-items:center;gap:5px;margin-top:12px}.party .face{--s:34px}.party b{margin-left:4px;font:700 17px/1.15 Gabarito,sans-serif;color:var(--join)}.party i{font-style:normal}.party u{display:none}
 /* Next time, in their own words */
 .notes{grid-area:note;display:grid;gap:6px;width:100%;min-height:44px;margin-top:10px;padding:0;border:0;background:none;text-align:left;align-content:center}
 .notes>span{display:flex;align-items:center;gap:9px}.notes .face,.allnotes .face{--s:28px}
@@ -165,8 +165,8 @@ h1{font-size:30px;letter-spacing:-.02em}
 .slim .fuse{left:12px;right:12px;bottom:4px}
 .slim .resp{margin:0;gap:4px;grid-template-columns:repeat(3,38px)}.slim .resp button{min-height:44px;border-radius:13px;font-size:17px}.slim .resp span,.slim .ans{display:none}.slim .status .resp i{display:inline;margin:0}
 .slim .resp.two{grid-template-columns:auto}.slim .resp.two button{font-size:14px;padding:0 12px}.slim .resp.two [data-edit]{display:none}
-@media(max-width:430px){.slim .resp:not(.two){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:44px}.slim .resp:not(.two) button:not(.join):not([aria-pressed=true]){display:none}}
-.slim .party{position:absolute;left:-5px;top:-3px;z-index:2;margin:0}.slim .party>span,.slim .party b i{display:none}.slim .party b{display:grid;place-items:center;min-width:19px;height:19px;margin:0;border-radius:10px;background:var(--join);color:var(--dark);font-size:13px}
+@media(max-width:430px){.slim .resp:not(.two){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:44px}.slim .resp:not(.two) button:not(.like):not([aria-pressed=true]){display:none}}
+.slim .party{position:absolute;left:-5px;top:-3px;z-index:2;margin:0}.slim .party>span,.slim .party b i{display:none}.slim .party u{display:inline;text-decoration:none}.slim .party b{display:grid;place-items:center;min-width:19px;height:19px;margin:0;border-radius:10px;background:var(--join);color:var(--dark);font-size:13px}
 .slim .notes{grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-top:0;padding-left:8px}.slim .notes>span:not(:nth-last-child(1 of span)){display:none}.slim .notes>span>span:last-child{padding:4px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.slim .notes em{display:block;font:600 14px Figtree,sans-serif;color:var(--next)}.slim .status:not(.mine) .notes,.tight .notes{display:none}
 /* ...or every word, while there's still room */
 .roomy .status+.status{margin-top:12px}.roomy .host .face{--s:50px}.roomy .bubble{padding:9px 14px 14px;border-radius:19px}.roomy .bubble .say{font:700 18px/1.24 Gabarito,sans-serif;white-space:normal}.roomy .soon .bubble{padding-bottom:10px}.roomy .fuse{bottom:6px}
@@ -205,7 +205,7 @@ dialog .ghost{width:100%}dialog .who .face{--s:78px;margin:8px 4px 0}
 .steps{list-style:none;counter-reset:n;display:grid;gap:12px;margin:16px 4px 14px;padding:0}.steps li{counter-increment:n;display:flex;gap:12px;align-items:flex-start}.steps li::before{content:counter(n);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ac);color:var(--acink);font:700 16px/1 Gabarito,sans-serif}.steps span{padding-top:2px}.steps b{font-weight:600}.steps .code{white-space:nowrap;color:var(--ac);user-select:all;-webkit-user-select:all}
 .glyph{width:21px;height:21px;vertical-align:-4px;fill:none;stroke:var(--later);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.hint{margin:0 4px 12px;color:var(--mute);font-size:14.5px}.hint:empty{display:none}
 @media(max-height:610px){#setup{padding-top:10px}.peek{display:none}#setup h2{margin:8px 4px 10px}.steps{gap:9px;margin:12px 4px 10px}}
-#note h2{font-size:23px}.notehost{display:flex;align-items:center;gap:14px;margin:10px 4px 16px}.notehost .face{--s:52px}.notehost p{font:700 18px/1.25 Gabarito,sans-serif;overflow-wrap:anywhere}#note .ghost{color:var(--mute)}
+#note h2{font-size:23px}.notehost{display:flex;align-items:center;gap:14px;margin:10px 4px 16px}.notehost .face{--s:52px}.notehost p{font:700 18px/1.25 Gabarito,sans-serif;overflow-wrap:anywhere}#note .ghost{color:var(--mute)}#note h2{outline:0}.quick{display:grid;gap:8px;margin-bottom:10px}.quick button{min-height:50px;padding:0 16px;border:0;border-radius:16px;background:color-mix(in srgb,var(--next) 18%,var(--card));text-align:left}
 #you,#join{max-height:94dvh;overflow:auto}
 .youtop{display:flex;align-items:center;gap:18px;padding:12px 6px 6px}.youtop .face{--s:88px}.youtop h2{font-size:25px}.youtop p{color:var(--mute)}
 .picker h3{font-size:16px;margin:12px 0 7px}
