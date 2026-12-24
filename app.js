@@ -283,14 +283,14 @@
     const later = all.filter((s) => !isNow(s, now));
     return draw(all.filter((s) => isNow(s, now))) + (later.length ? "<h2>Later tonight</h2>" + draw(later) : "");
   }
-  // The rest of the group, so an empty night still feels like your people.
+  // Your other friends, so an empty night still feels like your people.
   function crew(friends, state) {
     // Standing in someone's party counts as being here.
     const party = friends.flatMap((f) => f.responses).concat(state.myStatus ? state.responsesToMe : []).filter((r) => r.kind === "join").map((r) => r.name);
     const rest = roster().filter((r) => !friends.some((f) => f.name === r.name) && !party.includes(r.name));
     if (!rest.length && roster().length) return "";
     return (rest.length ? '<section class="rest"><h2>Everyone else</h2>' : "<section>") + '<div class="crew">' + rest.map((r) => "<span>" + face(r.name, false) + "<em>" + esc(r.name) + "</em></span>").join("") + "</div></section>" +
-      (store.live && !roster().length ? '<button type="button" class="seats" data-invite><i></i><i></i><i></i><span>Invite friends</span></button>' : "");
+      (store.live && !roster().length ? '<button type="button" class="seats" data-invite><i></i><i></i><i></i><span>Share your “add me” link</span></button>' : "");
   }
 
   /* ---------- Render ---------- */
@@ -391,12 +391,14 @@
     else if (d.bell !== undefined) bell();
     else if (d.write !== undefined) text.focus();
     else if (d.invite !== undefined) invite();
+    else if (d.copy) copy(store.secret(), "Private code copied. Keep it somewhere safe.");
+    else if (d.remove) twice(b, "Tap again", () => store.unfriend(d.remove).then((r) => { if (r && r.ok) toast("Removed. They won't be told."); }));
     else if (d.end !== undefined) {
       simTimers.forEach(clearTimeout);
       store.clearMyStatus();
       morph(() => { composer(); render(); }, ".mine .bubble", ".bar");
       toast("Ended. Nothing lingers.");
-    } else if (d.me !== undefined) { drawPicker(); $("you").showModal(); }
+    } else if (d.me !== undefined) { drawPicker(); if (store.live) drawFriends(); $("you").showModal(); }
     else if (d.part) {
       const me = person("You"), box = b.closest("dialog");
       store.setMe(Object.assign({ shape: me.shape, extra: me.extra, color: me.color }, { [d.part]: d.v }));
@@ -454,7 +456,7 @@
   const SHARE = '<svg class="glyph" viewBox="0 0 24 24" role="img" aria-label="square with an arrow"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg>';
   let phone = "android", asked = false;
   function steps() {
-    const p = store.pings(), here = phone === (store.ios() ? "iphone" : "android"), code = store.code() || (location.hash.match(/join=([\w-]+)/) || [])[1] || "";
+    const p = store.pings(), here = phone === (store.ios() ? "iphone" : "android"), code = hashCode();
     const inApp = here && phone === "iphone" && navigator.standalone, ready = here && p === "off" && store.joined();
     let list, hint = "";
     if (here && p === "blocked") {
@@ -463,14 +465,15 @@
       hint = "Notifications are blocked for Effort right now.";
     } else if (phone === "iphone" && !inApp) {
       list = ["In Safari, tap Share " + SHARE + ". Don't see it? Tap <b>•••</b> first.", "Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.",
-        "Open Effort from your home screen. Enter your name" + (code ? " and code <b class=\"code\">" + esc(showCode(code.replace(/-/g, "").toUpperCase())) + "</b>" : " and your invite code") + (store.joined() && here ? ", then tap <b>That's me</b>." : "."),
+        "Open Effort from your home screen. " + (store.joined() && here ? "Tap <b>Been here before?</b> and paste your private code: <button type=\"button\" class=\"code\" data-copy=\"secret\">" + esc(showCode(store.secret())) + "</button>"
+          : "Pick your alias and enter " + (code ? "code <b class=\"code\">" + esc(showCode(code)) + "</b>." : "your friend's code.")),
         "Tap <b>Turn on notifications</b>, then <b>Allow</b>."];
       hint = here ? "Opened this inside another app? Open the link in Safari first." : "";
     } else if (here && p === "none") {
       list = ["Open this link in <b>Chrome</b>. This browser can't show notifications.", "Tap <b>Turn on notifications</b>, then <b>Allow</b>."];
     } else {
       list = ["Tap <b>Turn on notifications</b>" + (ready ? " below." : "."), "Your phone asks if it's OK. Tap <b>Allow</b>."];
-      hint = here ? "" : "Open the invite link in Chrome.";
+      hint = here ? "" : "Open your friend's link in Chrome.";
     }
     $("steps").innerHTML = list.map((t) => "<li><span>" + t + "</span></li>").join("");
     $("setupHint").textContent = hint;
@@ -518,73 +521,143 @@
     document.querySelectorAll(".picker").forEach((el) => { el.innerHTML = html; });
   }
 
-  /* ---------- Joining the real board ---------- */
+  /* ---------- Friends ---------- */
 
   const showCode = (c) => c.replace(/(.{4})(?=.)/g, "$1-");
+  const bare = (c) => c.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  const hashCode = () => bare((location.hash.match(/join=([\w-]+)/) || [])[1] || "");
+  const copy = (words, done) => navigator.clipboard.writeText(words).then(() => toast(done), () => toast("Couldn't copy it. Press and hold to copy."));
+  // For things you can't take back: the first tap asks, the second does it.
+  const twice = (b, ask, go) => {
+    if (b.dataset.sure) { delete b.dataset.sure; return go(); }
+    const was = b.textContent; b.dataset.sure = 1; b.textContent = ask;
+    setTimeout(() => { delete b.dataset.sure; b.textContent = was; }, 4000);
+  };
   function invite() {
     const link = location.origin + location.pathname + "#join=" + store.code();
-    const words = "Join me on Effort. It shows who's free tonight, no group chat. Code: " + showCode(store.code());
+    const words = "Add me on Effort. It shows when I'm free, so you know when to call or hop on. No group chat, and you don't have to answer. My code: " + showCode(store.code());
     if (navigator.share) navigator.share({ title: "Effort", text: words, url: link }).catch(() => {});
-    else navigator.clipboard.writeText(words + " " + link).then(() => toast("Invite copied. Paste it to your friends."), () => toast("Your code is " + showCode(store.code())));
+    else copy(words + " " + link, "“Add me” link copied. Paste it to a friend.");
+  }
+  function drawFriends() {
+    const list = roster();
+    $("friendsTitle").textContent = "Friends (" + list.length + ")";
+    if (!$("friendList").querySelector("[data-sure]")) $("friendList").innerHTML = list.map((r) => '<div class="friend">' + face(r, true) + "<b>" + esc(r.name) + '</b><button type="button" class="ghost" data-remove="' + esc(r.id) + '" aria-label="Remove ' + esc(r.name) + '">Remove</button></div>').join("");
+    document.querySelector("#more .code").textContent = showCode(store.secret());
+  }
+
+  const WHY = {
+    code: "That code doesn't work. Check it with your friend.",
+    secret: "That private code doesn't match. Check it and try again.",
+    name: "Use an alias up to 14 letters.",
+    self: "That's your own link. Send it to a friend.",
+    already: "You're already friends.",
+    full: "Their friends list is full.", mefull: "Your friends list is full. Remove someone first.",
+    net: "Couldn't connect. Check your connection and try again.",
+  };
+  // Someone's link, when you're already here: ask first, then add.
+  let addCode = "";
+  async function offerAdd(code) {
+    history.replaceState(null, "", location.pathname);
+    let d;
+    try { d = await store.peek(code); } catch (e) { return toast(WHY.net); }
+    if (!d.ok || d.already) return toast(WHY[d.ok ? d.already : d.reason]);
+    document.querySelectorAll("dialog[open]").forEach((x) => x.close());
+    addCode = code;
+    $("addFaces").innerHTML = face("You", true) + face(d.who, true);
+    $("addTitle").textContent = "Add " + d.who.name + "?";
+    $("addBtn").disabled = false;
+    $("add").showModal();
+  }
+  if (store.live) {
+    $("addBtn").addEventListener("click", async () => {
+      $("addBtn").disabled = true;
+      const d = await store.friend(addCode);
+      $("addBtn").disabled = false;
+      if (!d) return;
+      $("add").close();
+      if (d.ok) buzz(); else toast(WHY[d.reason]);
+    });
+    $("addForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const c = bare($("addCode").value);
+      if (c) { $("addCode").value = ""; offerAdd(c); }
+    });
+    $("linkBtn").addEventListener("click", () => twice($("linkBtn"), "Tap again. Your old link stops working", () =>
+      store.newLink().then((d) => { if (d && d.ok) toast("New link ready. Your friends stay."); })));
+    $("leaveBtn").addEventListener("click", () => twice($("leaveBtn"), "Tap again to delete everything", () => store.leave()));
+    window.addEventListener("hashchange", () => { if (hashCode()) { if (store.joined()) offerAdd(hashCode()); else askToJoin(); } });
+  }
+
+  // First time here, through a friend's link. Or back on a new phone.
+  let back = false;
+  function joinMode(b) {
+    back = b;
+    const c = hashCode();
+    $("joinTitle").textContent = b ? "Welcome back" : "You belong here";
+    $("joinSub").textContent = b ? (store.ios() && !navigator.standalone && c ? "Effort already on your home screen? Open it there and add code " + showCode(c) + " under Friends." : "Your private code is under More on your other phone.") : "Say when you're free. See when they are.";
+    $("joinName").hidden = b; $("join").querySelector(".picker").hidden = b;
+    $("joinCode").hidden = !b && !!c; $("joinCode").value = b ? "" : showCode(c);
+    $("joinCode").placeholder = b ? "Your private code" : "A friend's code";
+    $("joinCode").setAttribute("aria-label", $("joinCode").placeholder);
+    $("joinBtn").textContent = b ? "Get back in" : "I'm in";
+    $("joinBack").textContent = b ? "I'm new here" : "Been here before?";
+    $("joinOops").textContent = "";
+    $(b ? "joinCode" : "joinName").focus();
+    if (!b && c) store.peek(c).then((d) => {
+      if (back || c !== hashCode()) return;
+      if (d.ok) $("joinTitle").textContent = "Be friends with " + d.who.name;
+      else { $("joinOops").textContent = "That link doesn't work anymore. Ask your friend for a new one."; $("joinCode").hidden = false; }
+    }, () => {});
   }
   function askToJoin() {
-    const c = (location.hash.match(/join=([\w-]+)/) || [])[1] || store.code();
-    $("joinCode").value = showCode(c.replace(/-/g, "")); $("joinCode").hidden = !!c;
-    claim = false; $("joinBtn").textContent = "I'm in"; $("joinOops").textContent = "";
-    // Start everyone as someone different, so a new group doesn't all look alike.
+    // Start everyone as someone different, so new friends don't all look alike.
     const any = (list) => list[Math.floor(Math.random() * list.length)];
     if (!store.load().me) store.setMe({ shape: any(Object.keys(Ch.SHAPES)), extra: any(Object.keys(Ch.EXTRAS)), color: any(Ch.COLORS)[0] });
     drawPicker();
     document.querySelectorAll("dialog[open]").forEach((d) => { if (d.id !== "join") d.close(); });
     if (!$("join").open) $("join").showModal();
-    $("joinName").focus(); offerSetup();
+    joinMode(false); offerSetup();
   }
-  let claim = false;
-  $("joinName").addEventListener("input", () => { claim = false; $("joinBtn").textContent = "I'm in"; $("joinOops").textContent = ""; });
+  $("joinBack").addEventListener("click", () => joinMode(!back));
+  ["joinName", "joinCode"].forEach((id) => $(id).addEventListener("input", () => { $("joinOops").textContent = ""; }));
   $("join").addEventListener("cancel", (e) => e.preventDefault());
   $("join").addEventListener("close", () => { if (!store.joined()) $("join").showModal(); });
   $("joinForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const name = $("joinName").value.trim(), code = $("joinCode").value.trim();
-    if (!name || !code) { $("joinOops").textContent = name ? "Add the invite code." : "Add your name."; return; }
+    const name = $("joinName").value.trim(), code = bare($("joinCode").value), was = back;
+    if (!was && !name) { $("joinOops").textContent = "Pick an alias."; return; }
+    if (!code) { $("joinOops").textContent = was ? "Enter your private code." : "Add your friend's code."; return; }
     $("joinBtn").disabled = true;
     let why;
-    try { why = await store.join(code, name, claim); } catch (err) { why = "net"; }
+    try { why = was ? await store.back(code) : await store.join(code, name); } catch (err) { why = "net"; }
     $("joinBtn").disabled = false;
-    if (!why) {
-      history.replaceState(null, "", location.pathname);
-      $("join").close(); render(true); offerSetup();
+    if (why) {
+      $("joinOops").textContent = WHY[why];
+      if (why === "code") $("joinCode").hidden = false;
       return;
     }
-    $("joinOops").textContent = {
-      code: "That code doesn't match a board. Check it with whoever invited you.",
-      name: "Use a name up to 14 letters.",
-      taken: name + " is already here. If that's you on another phone, tap below. If not, change your name.",
-      full: "This board is full.",
-      net: "Couldn't reach the board. Check your connection and try again.",
-    }[why];
-    if (why === "code") $("joinCode").hidden = false;
-    claim = why === "taken";
-    $("joinBtn").textContent = claim ? "That's me" : "I'm in";
-  });
-  let sure = 0;
-  if (store.live) $("leaveBtn").addEventListener("click", () => {
-    if (Date.now() - sure > 4000) {
-      sure = Date.now(); $("leaveBtn").textContent = "Tap again to leave and delete your posts";
-      setTimeout(() => { $("leaveBtn").textContent = "Leave this board"; }, 4000);
-    } else store.leave();
+    const link = hashCode();
+    history.replaceState(null, "", location.pathname);
+    $("join").close(); render(true);
+    if (was && link) offerAdd(link); else offerSetup();
   });
   if (store.live) {
     store.onTrouble = toast;
     store.onChange = (before) => {
       if (!store.joined()) return askToJoin();
-      $("myCode").textContent = showCode(store.code());
+      if ($("you").open) drawFriends();
       const old = before ? before.responsesToMe : [], fresh = store.load().responsesToMe.find((r) => !old.some((o) => o.name === r.name));
       render(); if (fresh && fresh.kind === "like") hearts();
       // Already on the board when a friend turns up: a quick word, not a pop-up.
       const seen = before ? before.friends.map((f) => f.name + f.text) : null, now = Date.now();
       const hey = seen && alsoFree(store.load(), now).find((f) => !met.has(f.id) && !seen.includes(f.name + f.text));
       if (hey && before.myStatus && before.myStatus.id !== "new") { met.add(hey.id); toast("Hey, me too! " + hey.name + " is " + freeFor(hey, now) + ".", 6500); }
+      // Someone tapped your link, or you tapped theirs.
+      if (before && before.myName) {
+        const had = before.roster.map((r) => r.id), added = roster().filter((r) => !had.includes(r.id));
+        if (added.length && had.every(Boolean)) toast(added[0].name + (added.length > 1 ? " and " + (added.length - 1) + " more are your friends now." : " is your friend now.") , 5000);
+      }
       offerSetup();
     };
   }
@@ -592,7 +665,9 @@
 
   let toastTimer;
   function toast(msg, ms) {
-    $("toast").textContent = msg; $("toast").hidden = false;
+    const t = $("toast"), box = [...document.querySelectorAll("dialog[open]")].pop();
+    (box || document.body).append(t);   // an open sheet covers everything outside it
+    t.textContent = msg; t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { $("toast").hidden = true; }, ms || 3200);
   }
@@ -629,7 +704,7 @@
 
   composer(); render(true); simulate();
   if (store.live) {
-    if (store.joined()) { $("myCode").textContent = showCode(store.code()); offerSetup(); } else askToJoin();
+    if (!store.joined()) askToJoin(); else if (hashCode()) offerAdd(hashCode()); else offerSetup();
     store.start();
   }
   if (document.fonts) document.fonts.ready.then(() => render());

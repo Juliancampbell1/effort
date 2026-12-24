@@ -1,7 +1,8 @@
 /*
  * The real shared board, with the same interface as LocalDataStore in data.js:
  * reads come from a saved copy, changes show at once and are then confirmed by
- * the server. Extra: live, joined(), join(), leave(), code(), onChange, onTrouble.
+ * the server. Extra: live, joined(), join(), back(), peek(), friend(), unfriend(),
+ * newLink(), leave(), code() (my "add me" code), secret() (my private code), onChange, onTrouble.
  */
 (function () {
   "use strict";
@@ -14,7 +15,7 @@
       this.onChange = this.onTrouble = () => {};
       let s = null;
       try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* blocked or empty */ }
-      this.saved = Object.assign({ token: "", code: "" }, s, { state: Object.assign(blank(), s && s.state) });
+      this.saved = Object.assign({ token: "", secret: "" }, s, { state: Object.assign(blank(), s && s.state) });
       this.good = JSON.stringify(this.saved.state);   // last board the server confirmed
     }
     start() {
@@ -26,10 +27,13 @@
       // Phones quietly change their notification address now and then.
       if (this.joined() && this.pings() === "on") this.subscribe().catch(() => {});
       if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", go);
+      // Phones from before private codes existed get one now.
+      if (this.joined() && !this.saved.secret) this.rpc("secret", { p_token: this.saved.token }).then((d) => { if (d.ok) { this.saved.secret = d.secret; this.save(); this.onChange(); } }, () => {});
     }
     save() { try { localStorage.setItem(KEY, JSON.stringify(this.saved)); } catch (e) { /* memory only */ } }
     joined() { return !!this.saved.token; }
-    code() { return this.saved.code; }
+    code() { return this.saved.state.code || ""; }
+    secret() { return this.saved.secret || ""; }
 
     load() {
       const s = this.saved.state;
@@ -49,9 +53,9 @@
       } finally { clearTimeout(t); }
     }
     take(d) {
-      if (d.reason === "signed_out") { this.saved = { token: "", code: this.saved.code, state: blank() }; this.save(); this.seen = ""; return this.onChange(); }
+      if (d.reason === "signed_out") { this.saved = { token: "", secret: "", state: blank() }; this.save(); this.seen = ""; return this.onChange(); }
       const s = blank(), look = ({ shape, extra, color }) => ({ shape, extra, color });
-      s.myName = d.me.name; s.pushKey = d.pushKey || ""; s.me = look(d.me); s.roster = d.roster;
+      s.myName = d.me.name; s.code = d.code || ""; s.pushKey = d.pushKey || ""; s.me = look(d.me); s.roster = d.roster;
       d.statuses.forEach((x) => {
         const st = { id: x.id, name: x.mine ? "You" : x.name, text: x.text, activity: x.activity, startAt: x.startAt, endAt: x.endAt,
           responses: x.answers.filter((a) => !a.mine).map(({ name, kind, note }) => ({ name, kind, note })) };
@@ -76,10 +80,11 @@
           if (token !== this.saved.token) return;
           if (!this.waiting) this.take(d);
           if (d.reason === "time") this.onTrouble("That time has passed. Pick another.");
+          return d;
         } catch (e) {
           this.waiting--;
           if (!this.waiting && token === this.saved.token) { this.saved.state = JSON.parse(this.good); this.save(); this.onChange(); }
-          this.onTrouble("That didn't reach the board. Check your connection and try again.");
+          this.onTrouble("That didn't go through. Check your connection and try again.");
           this.refresh();
         }
       });
@@ -96,15 +101,22 @@
       this.busy = false;
     }
 
-    async join(code, name, claim) {
-      const me = this.saved.state.me || window.EffortData.defaultMe;
-      const d = await this.rpc("join", { p_code: code, p_name: name, p_look: me, p_claim: !!claim });
+    // New here through someone's link, or back on a new phone with the private code.
+    async join(code, name) {
+      return this.enter(await this.rpc("join", { p_code: code, p_name: name, p_look: this.saved.state.me || window.EffortData.defaultMe }));
+    }
+    async back(secret) { return this.enter(await this.rpc("back", { p_secret: secret })); }
+    enter(d) {
       if (!d.ok) return d.reason;
-      this.saved.token = d.token; this.saved.code = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
-      delete d.token;
+      this.saved.token = d.token; this.saved.secret = d.secret;
+      delete d.token; delete d.secret;
       this.take(d);
       return "";
     }
+    peek(code) { return this.rpc("peek", { p_code: code, p_token: this.saved.token || null }); }
+    friend(code) { return this.send("friend", { p_code: code }); }
+    unfriend(id) { return this.send("unfriend", { p_id: id }); }
+    newLink() { return this.send("link", {}); }
     leave() { return this.send("leave", {}); }
 
     postStatus(input) {
