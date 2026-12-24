@@ -112,7 +112,7 @@
       s.myStatus = Object.assign({ id: "new", name: "You", responses: [] }, input);
       s.responsesToMe = [];
       this.save();
-      this.send("post", { p_text: input.text, p_activity: input.activity, p_start: Math.round(input.startAt), p_end: Math.round(input.endAt) });
+      return this.send("post", { p_text: input.text, p_activity: input.activity, p_start: Math.round(input.startAt), p_end: Math.round(input.endAt) });
     }
     clearMyStatus() {
       this.saved.state.myStatus = null; this.saved.state.responsesToMe = [];

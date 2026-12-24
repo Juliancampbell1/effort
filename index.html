@@ -37,6 +37,7 @@
       </div>
       <div class="extras">
         <button class="when" id="whenBtn" type="button" aria-label="Change the time" aria-expanded="false" aria-controls="whenBody"><span id="whenText"></span></button>
+        <button class="metoo" id="meTooBtn" type="button" hidden>Hey, me too</button>
         <div class="presets" id="presets" role="group" aria-label="Things you've posted before"></div>
       </div>
       <div class="fold" id="whenBody"><div>
@@ -49,6 +50,13 @@
   </div>
 
   <dialog id="sheet" aria-label="Status"><div id="sheetBody"></div></dialog>
+  <dialog id="match" aria-labelledby="matchTitle">
+    <div class="duo" id="matchFaces" aria-hidden="true"></div>
+    <h2 id="matchTitle" tabindex="-1" autofocus>Hey, me too!</h2>
+    <p class="matchline" id="matchLine"></p>
+    <div class="matches" id="matchList"></div>
+    <button class="ghost" type="button" data-close>Got it</button>
+  </dialog>
   <dialog id="note" aria-labelledby="noteTitle">
     <form id="noteForm">
       <h2 id="noteTitle" tabindex="-1" autofocus></h2>

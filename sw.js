@@ -3,7 +3,7 @@
  * Bump CACHE_VERSION whenever shell files change so installed phones update.
  * Also shows notifications sent by db/push/index.ts and opens the board from them.
  */
-var CACHE_VERSION = "effort-shell-v11";
+var CACHE_VERSION = "effort-shell-v12";
 var SHELL = [
   "./",
   "./index.html",

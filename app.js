@@ -16,6 +16,7 @@
     ["Theo", "join", 900], ["Nina", "like", 2000], ["Alex", "next", 3200, "Sounds fun, let me know next time"],
     ["Maya", "join", 4500], ["Sam", "like", 5900], ["Zoe", "next", 7300],
   ];
+  const ME_TOO = "Hey, me too";
   let start = 0, dur = D.usuals().dur;
   let sheetId = null, simTimers = [];
 
@@ -70,7 +71,7 @@
   function composer() {
     if (Date.now() + start * MIN >= D.tonightEnd(Date.now())) start = 0;
     // Only your own last posts, never a wall of suggestions.
-    $("presets").innerHTML = D.usuals().list.filter((t) => t !== (store.load().myStatus || {}).text).slice(0, 2).map((t) =>
+    $("presets").innerHTML = D.usuals().list.filter((t) => t !== (store.load().myStatus || {}).text && t !== ME_TOO).slice(0, 2).map((t) =>
       '<button type="button" data-text="' + esc(t) + '" aria-pressed="' + (t === text.value) + '"><span>' + esc(brief(t)) + "</span></button>").join("");
     chips($("startRow"), STARTS, start, (m) => { start = m; });
     chips($("durRow"), DURS, dur, (m) => { dur = m; });
@@ -116,13 +117,52 @@
   }
   function post(input) {
     const w = windowNow();
-    store.postStatus({ text: input, activity: D.guessActivity(input), startAt: w.startAt, endAt: w.endAt });
+    const sent = store.postStatus({ text: input, activity: D.guessActivity(input), startAt: w.startAt, endAt: w.endAt });
     D.remember(input, dur);
     closeWhen(); text.blur();
     morph(() => { text.value = ""; composer(); render(); }, board.querySelector(".draft") ? ".draft .bubble" : ".bar", ".mine .bubble");
     buzz();
     simulate();
+    // Once your post is really up, see who's free at the same time.
+    Promise.resolve(sent).then(() => setTimeout(showMatch, 600));
   }
+
+  /* ---------- "Hey, me too": free at the same time ---------- */
+
+  // Minutes two posts share from now on. Under ten isn't worth a pop-up.
+  const shared = (a, b, now) => (Math.min(a.endAt, b.endAt) - Math.max(a.startAt, b.startAt, now)) / MIN;
+  const alsoFree = (state, now) => state.myStatus ? live(state, now).filter((f) => shared(f, state.myStatus, now) >= 9.9)
+    .sort((a, b) => isNow(b, now) - isNow(a, now) || b.endAt - a.endAt) : [];
+  function another(m) {
+    const h = Math.floor(m / 60), r = m % 60, min = r + " minute" + (r === 1 ? "" : "s");
+    return m < 60 ? min : (h === 1 ? "hour" : h + " hours") + (r ? " and " + min : "");
+  }
+  const freeFor = (s, now) => isNow(s, now) ? "free for another " + another(Math.max(1, Math.round((s.endAt - now) / MIN)))
+    : "free " + clock(s.startAt) + " to " + clock(s.endAt);
+  let met = new Set();
+  function showMatch() {
+    const state = store.load(), now = Date.now(), all = alsoFree(state, now);
+    // Fixing a typo doesn't bring it back; someone new does.
+    if (!all.some((f) => !met.has(f.id)) || document.querySelector("dialog[open]")) return;
+    met = new Set(all.map((f) => f.id));
+    const show = all.slice(0, 3), more = all.length - show.length, one = all.length === 1;
+    $("matchFaces").innerHTML = face("You", true) + show.map((f) => face(f.name, isNow(f, now))).join("");
+    $("matchLine").innerHTML = one ? "<b>" + esc(all[0].name) + "</b> is " + freeFor(all[0], now) + "."
+      : "<b>" + esc(all[0].name) + "</b> and " + (all.length === 2 ? "<b>" + esc(all[1].name) + "</b>" : all.length - 1 + " others") + " are free too.";
+    $("matchList").innerHTML = show.map((f) => '<button type="button" data-open="' + esc(f.id) + '" style="--c:' + esc(person(f.name).color) + '">' +
+      (one ? "" : "<small><b>" + esc(f.name) + "</b> " + freeFor(f, now) + "</small>") + "<span>" + esc(f.text) + "</span></button>").join("") +
+      (more ? "<p>and " + more + " more on the board</p>" : "");
+    $("match").showModal(); buzz();
+  }
+  function meToo() {
+    const state = store.load(), now = Date.now();
+    $("meTooBtn").hidden = !!state.myStatus || !live(state, now).some((f) => isNow(f, now) && f.endAt - now >= 10 * MIN);
+  }
+  // Writes it for you. Add your own words, or just post it.
+  $("meTooBtn").addEventListener("click", () => {
+    text.value = ME_TOO; composer(); draft();
+    text.focus(); text.setSelectionRange(ME_TOO.length, ME_TOO.length);
+  });
   $("composer").addEventListener("submit", (e) => {
     e.preventDefault();
     const t = text.value.trim();
@@ -155,9 +195,9 @@
   }
   function overlapText(s, state, now) {
     const m = state.myStatus;
-    if (m && overlaps(s, m)) return "overlaps yours til " + clock(Math.min(s.endAt, m.endAt));
+    if (m && overlaps(s, m)) return "both free til " + clock(Math.min(s.endAt, m.endAt));
     const o = live(state, now).find((f) => f.id !== s.id && overlaps(f, s));
-    return o ? "overlaps " + o.name : "";
+    return o ? "same time as " + o.name : "";
   }
   const live = (state, now) => state.friends.filter((f) => f.endAt > now).sort((a, b) => a.startAt - b.startAt);
 
@@ -298,7 +338,7 @@
       if (s) $("sheetBody").innerHTML = card(s, state, now) + '<button type="button" class="ghost" data-close>Done</button>';
       else if (sheet.open) sheet.close();
     }
-    showBell();
+    showBell(); meToo();
     if (selector) {
       const again = (sheet.open ? sheet : board).querySelector(selector);
       if (again) again.focus({ preventScroll: true });
@@ -345,7 +385,7 @@
       const again = document.querySelector((sheet.open ? "#sheet " : "#board ") + '[data-id="' + CSS.escape(d.id) + '"][data-answer="' + d.answer + '"]');
       if (again && !same && !RM.matches) again.classList.add("pressed");
       if (!same && d.answer === "next") askNote(d.id);
-    } else if (d.open) { sheetId = d.open; render(); sheet.showModal(); }
+    } else if (d.open) { if ($("match").open) $("match").close(); sheetId = d.open; render(); sheet.showModal(); }
     else if (d.close !== undefined) b.closest("dialog").close();
     else if (d.edit !== undefined) { text.value = store.load().myStatus.text; composer(); text.focus(); text.select(); }
     else if (d.bell !== undefined) bell();
@@ -541,16 +581,20 @@
       $("myCode").textContent = showCode(store.code());
       const old = before ? before.responsesToMe : [], fresh = store.load().responsesToMe.find((r) => !old.some((o) => o.name === r.name));
       render(); if (fresh && fresh.kind === "like") hearts();
+      // Already on the board when a friend turns up: a quick word, not a pop-up.
+      const seen = before ? before.friends.map((f) => f.name + f.text) : null, now = Date.now();
+      const hey = seen && alsoFree(store.load(), now).find((f) => !met.has(f.id) && !seen.includes(f.name + f.text));
+      if (hey && before.myStatus && before.myStatus.id !== "new") { met.add(hey.id); toast("Hey, me too! " + hey.name + " is " + freeFor(hey, now) + ".", 6500); }
       offerSetup();
     };
   }
   document.querySelectorAll(store.live ? "[data-demo]" : "[data-live]").forEach((el) => el.remove());
 
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, ms) {
     $("toast").textContent = msg; $("toast").hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3200);
+    toastTimer = setTimeout(() => { $("toast").hidden = true; }, ms || 3200);
   }
 
   /* ---------- Install, reset, tick, offline ---------- */
